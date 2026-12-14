@@ -1,0 +1,155 @@
+# AccessAgent - Project Plan
+
+Each phase ends with a working, tested, committed state. Do not start a phase until the previous
+phase's definition of done is fully ticked. Architecture and rules: see [`CLAUDE.md`](../CLAUDE.md).
+
+---
+
+## Phase 0 - Setup and planning
+
+**Tasks**
+- Check local tooling (Python, Node.js, Git, Docker).
+- Create the project structure (`src/accessagent/{agents,crawler,llm,report,api}`, `tests/`, `benchmark/`, `docs/`).
+- Write `CLAUDE.md` and this plan.
+- Add `pyproject.toml`, `.gitignore`, `.env.example`, `LICENSE` (MIT), placeholder `README.md`.
+- Create a virtual environment, install base dependencies, install Playwright Chromium.
+- Initialise git, first commit.
+
+**Definition of done**
+- [x] Project structure exists and the package imports
+- [x] `CLAUDE.md` and `docs/PLAN.md` written
+- [x] `pyproject.toml`, `.gitignore`, `.env.example`, `LICENSE`, `README.md` present
+- [x] `.venv` created, `pip install -e ".[dev]"` succeeds
+- [ ] Playwright Chromium installed (`python -m playwright install chromium`; download timed out on a slow connection, retry needed before Phase 1)
+- [x] `pytest` and `ruff check .` pass
+- [x] First git commit made
+- [ ] Docker Desktop installed (needed from Phase 6)
+
+---
+
+## Phase 1 - Crawler + axe-core audit (CLI, JSON output)
+
+**Tasks**
+- `config.py`: settings via `pydantic-settings` (limits, delays, `ALLOW_PRIVATE_TARGETS`).
+- `crawler/url_safety.py`: SSRF guard (scheme check, DNS resolve, block private/loopback/link-local/reserved IPv4+IPv6, re-check after redirects).
+- `crawler/robots.py`: robots.txt fetch + check (stdlib `urllib.robotparser`), user agent `AccessAgent`.
+- `crawler/crawler.py`: async Playwright BFS crawler: same registrable domain only, URL normalisation (strip fragments, dedupe), max pages, crawl delay, per-page timeout, total scan timeout, skip non-HTML.
+- `agents/rule_auditor.py`: run axe-core with WCAG 2.0/2.1/2.2 A+AA tags; map results to the `Issue` model.
+- `models.py`: Pydantic models `ScanConfig`, `Page`, `Issue`, `ScanResult`.
+- `cli.py`: `accessagent scan <url> --max-pages N --out result.json`.
+- Tests with local HTML fixtures (crawler link discovery, robots handling, SSRF guard cases, axe mapping).
+
+**Definition of done**
+- [ ] `accessagent scan https://example.com --max-pages 5 --out out.json` produces valid JSON
+- [ ] Crawler stays on domain, respects robots.txt, max pages and delay
+- [ ] SSRF guard blocks `localhost`, `127.0.0.1`, `10.x`, `192.168.x`, `169.254.169.254`, `::1`, and DNS names resolving to them
+- [ ] axe violations mapped to WCAG criteria with severity
+- [ ] One failing page does not abort the scan (error recorded in result)
+- [ ] Unit + browser tests pass; ruff clean
+- [ ] README "Usage" section updated
+
+---
+
+## Phase 2 - LLM provider layer + vision auditor + keyboard agent
+
+**Tasks**
+- `llm/base.py`: `LLMProvider` protocol: `generate_text`, `generate_json(schema)`, `analyze_image(image, prompt, schema)`.
+- `llm/gemini.py` (default), `llm/groq.py`, `llm/ollama.py`; `llm/factory.py` picks by `LLM_PROVIDER`. Model names from settings only.
+- Retry with backoff on rate limits, per-scan LLM call budget, fake provider for tests.
+- `agents/vision_auditor.py`: full-page screenshot + extracted DOM snippets (images + alt, links/buttons + accessible name, headings outline, form fields + labels, text over background images); prompts per check; structured JSON output validated by Pydantic; mapped to WCAG criteria (1.1.1, 1.3.1, 1.4.3, 2.4.4, 2.4.6, 3.3.2, 4.1.2 ...).
+- `agents/keyboard_agent.py`: Tab through the page recording focused element, bounding box, visible focus indicator (computed style diff / screenshot diff), detect focus traps (cycle without reaching end), unreachable interactive elements, illogical order (DOM vs visual position), Escape closes dialogs. Maps to 2.1.1, 2.1.2, 2.4.3, 2.4.7, 2.4.11.
+- CLI flags `--vision/--no-vision`, `--keyboard/--no-keyboard`.
+
+**Definition of done**
+- [ ] Switching `LLM_PROVIDER` between gemini/groq/ollama works without code changes
+- [ ] No model name hardcoded in code (grep check)
+- [ ] Vision auditor finds seeded alt-text / link-text issues on a fixture page
+- [ ] Keyboard agent detects a focus trap, a missing focus indicator and an unreachable control on fixture pages
+- [ ] All tests run offline using the fake provider
+- [ ] ruff clean, docs updated
+
+---
+
+## Phase 3 - LangGraph orchestration + fix agent + verifier
+
+**Tasks**
+- `agents/state.py`: typed graph state.
+- `agents/graph.py`: LangGraph graph: crawl -> parallel audits (rule, vision, keyboard) -> fix -> verify -> report; error handling per node.
+- `agents/fix_agent.py`: per issue, produce `fix_code` (HTML/CSS/ARIA patch), explanation and WCAG criterion; batch issues to save LLM calls.
+- `agents/verifier.py`: apply the fix to the live DOM in Playwright (in our session only), re-run the relevant check (axe rule, vision check, or keyboard check); status `verified` / `failed`.
+- CLI uses the graph end to end.
+
+**Definition of done**
+- [ ] Full graph runs end to end from the CLI
+- [ ] Every fix has a WCAG criterion and a status; only re-tested passing fixes are `verified`
+- [ ] Graph node tests with fake provider; one integration test on a fixture site
+- [ ] Graph diagram (Mermaid) added to docs
+
+---
+
+## Phase 4 - Reporter + web UI + scan history
+
+**Tasks**
+- `report/dedup.py`: merge duplicates across agents and pages (same selector + criterion, site-wide template issues).
+- `report/scoring.py`: documented score (0-100) weighted by severity and page count.
+- `report/wcag.py`: WCAG 2.2 AA criteria table (number, name, level, principle, URL).
+- `report/html.py`: Jinja2 HTML report (summary, score, issues by criterion, fixes with verification status); the report itself must be accessible.
+- `api/`: FastAPI app: `POST /api/scans`, `GET /api/scans/{id}` (status + result), `GET /api/scans` (history), `GET /reports/{id}`; background scan task; SQLite storage.
+- Web UI: simple, clean, accessible form + progress + report view; no frontend build step.
+- Rate limit scans per client; SSRF guard and limits enforced on the API.
+
+**Definition of done**
+- [ ] JSON + HTML report generated for every scan
+- [ ] Score formula documented in docs
+- [ ] Web UI can start a scan, show progress and show the report; history lists past scans
+- [ ] Web UI and HTML report pass AccessAgent's own audit with no serious issues
+- [ ] API tests (FastAPI TestClient), SQLite tests
+
+---
+
+## Phase 5 - Benchmark and evaluation
+
+**Tasks**
+- `benchmark/site/`: local multi-page test site with deliberately seeded bugs across all agent categories; `ground_truth.json` lists each bug.
+- `benchmark/sites.txt`: 20-30 real public sites (varied: government, e-shop, university, news, Czech and international).
+- `benchmark/run.py`: runs axe-core only vs. full AccessAgent; stores raw results.
+- Metrics: precision, recall, F1 on the seeded site; issues found per site, unique issues per tool, fix verification rate, runtime and LLM calls on real sites; manual check of a sample of LLM-reported issues for false positives.
+- `docs/EVALUATION.md`: method, results tables/charts, limitations, threats to validity.
+
+**Definition of done**
+- [ ] Seeded site with >= 30 documented bugs, ground truth in JSON
+- [ ] Benchmark reproducible with one command
+- [ ] Precision/recall/F1 reported for axe-only vs AccessAgent
+- [ ] Real-site comparison over 20-30 sites
+- [ ] `docs/EVALUATION.md` written with honest limitations
+
+---
+
+## Phase 6 - Docker, Hugging Face Spaces, CI, README
+
+**Tasks**
+- `Dockerfile` (Playwright Python base image or slim + `playwright install --with-deps chromium`), non-root user, port 7860 for HF Spaces.
+- `.dockerignore`, healthcheck endpoint.
+- GitHub Actions: ruff, pytest (with Playwright Chromium), Docker build.
+- Deploy as a Hugging Face Docker Space; API keys as Space secrets; `ALLOW_PRIVATE_TARGETS=false`.
+- Professional README: badges, what/why, Mermaid architecture diagram, demo GIF, quick start, configuration table, evaluation summary, security notes, roadmap, license.
+- `CONTRIBUTING.md`, issue templates (optional).
+
+**Definition of done**
+- [ ] `docker build` + `docker run` works locally
+- [ ] CI green on main
+- [ ] Public HF Space works and blocks private targets
+- [ ] README complete with diagram and demo GIF
+
+---
+
+## Phase 7 (optional) - GitHub pull requests with fixes
+
+**Tasks**
+- Given a GitHub repository of the scanned site, map verified fixes to source files (best effort, static sites first).
+- Create a branch and open a PR with the changes and a report summary, using the user's own token; dry-run mode by default.
+
+**Definition of done**
+- [ ] Dry run shows the planned diff
+- [ ] PR created on a test repository with verified fixes only
+- [ ] Token handled only via `.env`, never logged
