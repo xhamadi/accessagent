@@ -13,8 +13,8 @@
    first draft of `docs/EVALUATION.md`. Without the LLM: axe-core alone found 22/50, AccessAgent
    31/50 (precision 97%). With a partial LLM run: 35/50.
 
-Tests: 207 passed (1 live test deselected), ruff clean. Six commits, from `cb8e18d` to the
-Task 4 commit.
+Tests: 207 passed (1 live test deselected), ruff clean. Five commits: `cb8e18d`, `f5913e8`,
+`8fe36e6`, `990633e`, `823456a`.
 
 **How to run** (PowerShell, project root):
 
