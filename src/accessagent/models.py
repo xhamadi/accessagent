@@ -50,6 +50,9 @@ class Issue(BaseModel):
     evidence_path: str | None = Field(
         default=None, description="Cropped screenshot of the element (vision issues)."
     )
+    also_found_by: list[IssueSource] = Field(
+        default_factory=list, description="Other agents that reported the same problem."
+    )
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -62,6 +65,44 @@ class Issue(BaseModel):
         """Stable short id derived from the identifying parts of an issue."""
         digest = hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
         return digest[:12]
+
+
+FixStatus = Literal["proposed", "verified", "failed", "unverifiable"]
+FixMethod = Literal["rule", "llm"]
+
+
+class PatchOp(BaseModel):
+    """One machine-applicable change to the DOM, used by the verifier.
+
+    Only these operations exist; free-form code from a model is never executed.
+    """
+
+    op: Literal["set_attributes", "set_text", "insert_html", "add_css"]
+    selector: str | None = None
+    attributes: dict[str, str | None] = Field(
+        default_factory=dict, description="None removes the attribute."
+    )
+    text: str | None = None
+    html: str | None = Field(default=None, description="Built by AccessAgent, never by a model.")
+    position: Literal["beforebegin", "afterbegin", "beforeend", "afterend"] = "beforebegin"
+    css: str | None = None
+
+
+class Fix(BaseModel):
+    """A concrete code fix for one issue, and whether it was verified in a browser."""
+
+    id: str
+    issue_id: str
+    page_url: str
+    rule_id: str
+    wcag_criterion: str | None
+    method: FixMethod
+    before_code: str
+    fix_code: str
+    explanation: str
+    patch: list[PatchOp] = Field(default_factory=list)
+    status: FixStatus = "proposed"
+    verification_note: str | None = None
 
 
 class Page(BaseModel):
@@ -130,6 +171,16 @@ class ScanResult(BaseModel):
     )
     agents: list[str] = Field(default_factory=list, description='e.g. ["axe", "vision"]')
     llm: LLMUsage | None = None
+    duplicates_merged: int = 0
+    fixes: list[Fix] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list, description="Scan-level warnings.")
+
+    def fix_counts(self) -> dict[str, int]:
+        """Number of fixes per status (zeros included)."""
+        counts = dict.fromkeys(("verified", "failed", "unverifiable", "proposed"), 0)
+        for fix in self.fixes:
+            counts[fix.status] += 1
+        return counts
 
     @computed_field  # type: ignore[prop-decorator]
     @property

@@ -370,6 +370,56 @@ class VisionAuditor:
                     result.issues.append(issue)
         return result
 
+    async def recheck(self, page: PlaywrightPage, selectors: dict[str, str]) -> dict[str, bool]:
+        """Ask the model again about fixed elements (``{fix_id: selector of the element}``).
+
+        Returns ``{fix_id: still_an_issue}`` for the elements the model judged. Raises
+        :class:`VisionUnavailableError` when the LLM cannot be used.
+        """
+        found = await page.evaluate(self._collect_js, {"axeSelectors": [], "minImagePx": 1})
+        vision_ids = await page.evaluate(
+            "(pairs) => Object.fromEntries(Object.entries(pairs).map(([id, sel]) => {"
+            " const el = document.querySelector(sel);"
+            " return [id, el ? el.getAttribute('data-accessagent-vision') : null]; }))",
+            selectors,
+        )
+        wanted = {vid: fix_id for fix_id, vid in vision_ids.items() if vid}
+        raw = [c for c in found.get("candidates", []) if c.get("id") in wanted]
+        candidates = select_candidates(raw, len(raw))
+        judged: dict[str, bool] = {}
+        size = self.settings.vision_batch_size
+        for start in range(0, len(candidates), size):
+            batch, images = await self._images_for(page, candidates[start : start + size])
+            if not batch:
+                continue
+            request = LLMRequest(
+                prompt=build_prompt(
+                    batch,
+                    title=found.get("title", ""),
+                    lang=found.get("lang", ""),
+                    outline=found.get("outline", []),
+                ),
+                schema=VisionBatchResult,
+                kind="vision",
+                system=SYSTEM_PROMPT,
+                images=tuple(images),
+            )
+            try:
+                result = await self.client.generate_json(request, VisionBatchResult)
+            except (LLMConfigError, LLMRateLimitError, LLMBudgetExceededError) as exc:
+                raise VisionUnavailableError(str(exc)) from exc
+            except LLMError as exc:
+                logger.warning("Vision re-check failed: %s", exc)
+                continue
+            for verdict in result.verdicts:
+                fix_id = wanted.get(verdict.element_id)
+                if fix_id is not None:
+                    judged[fix_id] = (
+                        verdict.is_issue
+                        and verdict.confidence >= self.settings.vision_min_confidence
+                    )
+        return judged
+
     async def _images_for(
         self, page: PlaywrightPage, batch: list[Candidate]
     ) -> tuple[list[Candidate], list[ImageInput]]:

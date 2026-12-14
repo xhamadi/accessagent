@@ -62,7 +62,10 @@ docs/        PLAN.md, EVALUATION.md, architecture notes
   (e.g. `"1.1.1"`), `wcag_level`, `severity` (`critical|serious|moderate|minor`), `source`
   (`axe|vision|keyboard`), `description`, optional `evidence` (screenshot crop / DOM snippet).
 - Every fix has: `issue_id`, `fix_code`, `explanation`, `wcag_criterion`, `status`
-  (`proposed|verified|failed`). Never mark a fix `verified` unless the Verifier re-test passed.
+  (`proposed|verified|failed|unverifiable`), `method` (`rule|llm`) and a DOM `patch` of fixed
+  operations. Never mark a fix `verified` unless the Verifier re-test passed.
+- LLM fix output is limited to plain-text values (allow-listed attributes, text, label text);
+  AccessAgent builds and escapes the patch. Never execute or insert model-written markup/code.
 - Use Pydantic models for all data that crosses agent boundaries or goes to JSON.
 
 ## 4. Tech stack (free tools only)

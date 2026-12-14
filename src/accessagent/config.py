@@ -78,6 +78,11 @@ class Settings(BaseSettings):
     # Keyboard agent
     keyboard_max_tab_presses: int = Field(default=250, ge=10, le=2000)
 
+    # Fix agent + verifier
+    fix_max_issues: int = Field(
+        default=40, ge=0, le=500, description="Distinct issues (by markup) that get a fix per scan."
+    )
+
     log_level: str = "INFO"
 
     @field_validator(

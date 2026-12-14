@@ -87,6 +87,10 @@ def scan(
     no_keyboard: Annotated[
         bool, typer.Option("--no-keyboard", help="Skip the keyboard agent.")
     ] = False,
+    fix: Annotated[
+        bool,
+        typer.Option("--fix", help="Write a code fix per issue and verify it in the browser."),
+    ] = False,
     verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Show debug logs.")] = False,
 ) -> None:
     """Crawl a website and audit every page for WCAG 2.2 A + AA.
@@ -125,6 +129,8 @@ def scan(
                 max_pages=max_pages,
                 screenshot_dir=screenshot_dir,
                 screenshot_base=out.parent,
+                fix=fix,
+                on_event=_print_progress,
             )
         )
     except UnsafeUrlError as exc:
@@ -173,6 +179,13 @@ def print_summary(result: ScanResult) -> None:
         for note in page.agent_errors:
             console.print(f"[yellow]  ~ {page.url}: {note}[/]")
 
+    if result.duplicates_merged:
+        console.print(f"Merged:   {result.duplicates_merged} duplicates reported by several agents")
+    for note in result.notes:
+        console.print(f"[yellow]  ~ {note}[/]")
+    if "fix" in result.agents:
+        _print_fix_summary(result)
+
     if not result.issues:
         return
     _print_source_table(result)
@@ -201,6 +214,37 @@ def print_summary(result: ScanResult) -> None:
             str(len({i.page_url for i in group})),
         )
     console.print(table)
+
+
+STAGE_LABELS = {
+    "crawl_audit": "Crawling and auditing pages",
+    "merge": "Merging duplicates",
+    "fix": "Writing fixes",
+    "verify": "Verifying fixes in the browser",
+    "report": "Building the report",
+}
+
+
+def _print_progress(event: dict) -> None:
+    """Short live progress lines for the terminal."""
+    kind = event.get("type")
+    if kind == "stage" and event.get("stage") in STAGE_LABELS:
+        console.print(f"[bold]> {STAGE_LABELS[event['stage']]}[/]")
+    elif kind == "page_done":
+        console.print(f"  page {event['index']}: {event['url']}  ({event['issues']} issues)")
+    elif kind in {"fix_page", "verify_page"}:
+        console.print(f"  {event['index']}/{event['total']}: {event['url']}")
+
+
+def _print_fix_summary(result: ScanResult) -> None:
+    counts = result.fix_counts()
+    total = len(result.fixes)
+    by_method = Counter(f.method for f in result.fixes)
+    console.print(
+        f"Fixes:    {total} written ({by_method.get('rule', 0)} rule-based, "
+        f"{by_method.get('llm', 0)} by LLM)   [green]verified: {counts['verified']}[/]  "
+        f"[red]failed: {counts['failed']}[/]  unverifiable: {counts['unverifiable']}"
+    )
 
 
 def _print_llm_usage(result: ScanResult) -> None:

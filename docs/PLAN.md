@@ -84,14 +84,16 @@ phase's definition of done is fully ticked. Architecture and rules: see [`CLAUDE
 - `agents/state.py`: typed graph state.
 - `agents/graph.py`: LangGraph graph: crawl -> parallel audits (rule, vision, keyboard) -> fix -> verify -> report; error handling per node.
 - `agents/fix_agent.py`: per issue, produce `fix_code` (HTML/CSS/ARIA patch), explanation and WCAG criterion; batch issues to save LLM calls.
-- `agents/verifier.py`: apply the fix to the live DOM in Playwright (in our session only), re-run the relevant check (axe rule, vision check, or keyboard check); status `verified` / `failed`.
-- CLI uses the graph end to end.
+- `agents/verifier.py`: apply the fix to the live DOM in Playwright (in our session only), re-run the relevant check (axe rule, vision check, or keyboard check); status `verified` / `failed` / `unverifiable`.
+- `report/dedup.py`: merge the same problem reported by several agents (pulled forward from Phase 4).
+- Rule-based fixes without the LLM wherever possible; the LLM only proposes plain-text values.
+- CLI uses the graph end to end; `--fix` adds fix + verify; progress events for a live UI.
 
 **Definition of done**
-- [ ] Full graph runs end to end from the CLI
-- [ ] Every fix has a WCAG criterion and a status; only re-tested passing fixes are `verified`
-- [ ] Graph node tests with fake provider; one integration test on a fixture site
-- [ ] Graph diagram (Mermaid) added to docs
+- [x] Full graph runs end to end from the CLI
+- [x] Every fix has a WCAG criterion and a status; only re-tested passing fixes are `verified`
+- [x] Graph node tests with fake provider; one integration test on a fixture site
+- [x] Graph diagram (Mermaid) added to docs (`docs/ARCHITECTURE.md`)
 
 ---
 

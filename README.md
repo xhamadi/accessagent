@@ -2,7 +2,7 @@
 
 > Multi-agent AI accessibility auditor for WCAG 2.2 AA - finds what rule-based tools miss, writes fixes, and verifies them in a real browser.
 
-**Status: Phase 2 done - crawler, axe-core, vision LLM auditor and keyboard agent (CLI).** See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+**Status: Phase 3 done - LangGraph pipeline: crawl, audit (axe, vision LLM, keyboard), deduplicate, fix and verify fixes in a browser (CLI).** See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 ## What it will do
 
@@ -47,6 +47,10 @@ The scan crawls same-site pages (links and `sitemap.xml`), respects `robots.txt`
 | `vision` | A vision LLM reviews small crops of images, links, buttons, form fields, headings and text over images: meaningless alt text, unclear link/button text, unreadable text over images, unclear labels. Elements axe already flagged are skipped. Needs `GEMINI_API_KEY` (or another provider) in `.env`. |
 | `keyboard` | Tab / Shift+Tab / Escape only: keyboard traps, invisible focus, unreachable controls, missing skip link, positive tabindex. |
 
+With `--fix`, every issue gets a concrete fix (rule-based where possible, otherwise proposed by
+the LLM), which is applied to the page in AccessAgent's own browser and re-tested: fixes are
+`verified`, `failed` or `unverifiable`. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 LLM use is capped by `LLM_MAX_CALLS_PER_SCAN`, retried with backoff on rate limits and cached in
 `.cache/llm`, so re-scanning unchanged pages costs no quota. The scan saves a full-page screenshot
 of each page (and the crops behind vision findings) under `results/screenshots/<scan-id>/`,
@@ -63,6 +67,7 @@ writes the full result as JSON and prints a summary (issues by source and severi
 | `--no-screenshots` | Skip screenshots |
 | `--no-llm` | Skip the vision auditor (no LLM calls): axe + keyboard only |
 | `--no-keyboard` | Skip the keyboard agent |
+| `--fix` | Write a before/after code fix per issue and verify each one in the browser |
 
 Localhost, private and internal addresses are refused (SSRF protection), including redirects and
 sub-resources the page tries to load. Try it on the built-in test site, which has known bugs:
