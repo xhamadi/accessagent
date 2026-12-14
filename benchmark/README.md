@@ -1,10 +1,16 @@
 # Benchmark
 
-Built in Phase 5. Planned layout:
+- `site/` - a local test website (8 pages) with 50 deliberately seeded accessibility bugs.
+  Every bug is listed in `site/ground_truth.json` (page, WCAG criteria, designed detector) and
+  its element is marked with `data-gt="<bug id>"`.
+- `evaluate.py` - serves the site on 127.0.0.1, scans it once and scores "axe-core only" vs
+  "AccessAgent" (precision, recall, F1). Writes `results/seeded-<mode>.json`.
+- `results/` - raw results; the seeded-site results are committed.
+- Real-site comparison (`sites.txt`): still to do.
 
-- `site/` - a local test website with deliberately seeded accessibility bugs.
-  Every seeded bug is listed in `site/ground_truth.json` (page, selector, WCAG criterion, which detector should find it).
-- `sites.txt` - 20-30 real public websites used for the comparison run.
-- `results/` - raw JSON output of each run (AccessAgent vs. axe-core alone).
+```powershell
+.\.venv\Scripts\python.exe benchmark\evaluate.py --no-llm   # axe + keyboard
+.\.venv\Scripts\python.exe benchmark\evaluate.py            # + vision LLM (uses Gemini quota)
+```
 
-The evaluation method and results are written up in [`docs/EVALUATION.md`](../docs/EVALUATION.md).
+Method and results: [`docs/EVALUATION.md`](../docs/EVALUATION.md).

@@ -95,6 +95,7 @@ class KeyboardAgent:
         stops: dict[str, _Stop] = {}
         trap_start: str | None = None
         body_hits = 0
+        end_hits = 0
         iframe_repeats = 0
         revisits = 0
 
@@ -108,7 +109,15 @@ class KeyboardAgent:
                 return result
             if info["is_body"]:
                 body_hits += 1
-                if sequence or body_hits >= 3:
+                if sequence:
+                    end_hits += 1
+                    # The walk starts at the top of the document, after elements with a
+                    # positive tabindex (they come first in the Tab order). Wrap around once
+                    # so they are visited too; the walk ends at the first stop.
+                    if end_hits >= 2:
+                        result.complete = True
+                        break
+                elif body_hits >= 3:
                     result.complete = True
                     break
                 continue

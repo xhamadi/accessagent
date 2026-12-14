@@ -1,0 +1,90 @@
+"""Benchmark evaluation: ground-truth integrity and the matching / scoring rules."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from accessagent.evaluation import (
+    Bug,
+    GroundTruth,
+    axe_only,
+    issue_matches,
+    load_ground_truth,
+    page_name,
+    score,
+)
+from accessagent.models import Issue, Severity
+
+SITE = Path(__file__).resolve().parent.parent / "benchmark" / "site"
+
+
+def make_issue(n: int, page: str, criteria: list[str], rule: str = "r", **update) -> Issue:
+    data = {
+        "id": f"i{n}",
+        "page_url": f"http://127.0.0.1:9/{page}",
+        "rule_id": rule,
+        "wcag_criteria": criteria,
+        "severity": Severity.SERIOUS,
+        "selector": "x",
+        "html_snippet": "<x>",
+        "title": "t",
+        "description": "d",
+        "source": "axe",
+    }
+    return Issue(**(data | update))
+
+
+BUG = Bug(id="b1", page="a.html", criteria=["1.1.1"], expected="axe", rules=["image-alt"],
+          description="d")  # fmt: skip
+PAGE_BUG = Bug(id="b2", page="a.html", criteria=["3.1.1"], expected="axe", page_level=True,
+               description="d")  # fmt: skip
+
+
+def test_ground_truth_matches_the_site() -> None:
+    truth = load_ground_truth(SITE / "ground_truth.json")
+    ids = [b.id for b in truth.bugs]
+    assert 40 <= len(ids) <= 50
+    assert len(set(ids)) == len(ids)
+    kinds = {b.expected for b in truth.bugs}
+    assert {"axe", "vision", "keyboard"} <= kinds
+    for bug in truth.bugs:
+        html = (SITE / bug.page).read_text(encoding="utf-8")
+        markers = {t for v in re.findall(r'data-gt="([^"]+)"', html) for t in v.split()}
+        if not bug.page_level:
+            assert bug.id in markers, f"{bug.id} is not marked on {bug.page}"
+
+
+def test_page_name() -> None:
+    assert page_name("http://h:1/") == "index.html"
+    assert page_name("http://h:1/news.html?x=1#y") == "news.html"
+
+
+def test_issue_matches_needs_page_element_and_criterion() -> None:
+    hit = make_issue(1, "a.html", ["1.1.1"])
+    assert issue_matches(hit, BUG, ["b1"])
+    assert not issue_matches(hit, BUG, ["b9"])  # other element
+    assert not issue_matches(make_issue(2, "b.html", ["1.1.1"]), BUG, ["b1"])  # other page
+    assert not issue_matches(make_issue(3, "a.html", ["2.4.4"]), BUG, ["b1"])  # other criterion
+    assert issue_matches(make_issue(4, "a.html", [], rule="image-alt"), BUG, ["b1"])  # by rule
+    assert issue_matches(make_issue(5, "a.html", ["3.1.1"]), PAGE_BUG, [])  # page level
+
+
+def test_score_precision_recall_and_axe_only() -> None:
+    truth = GroundTruth(bugs=[BUG, PAGE_BUG])
+    issues = [
+        make_issue(1, "a.html", ["1.1.1"]),
+        make_issue(2, "a.html", ["1.1.1"], source="vision", also_found_by=["axe"]),
+        make_issue(3, "a.html", ["2.4.7"], source="keyboard"),
+    ]
+    markers = {"i1": ["b1"], "i2": ["b1"], "i3": []}
+    full = score("full", issues, truth, markers)
+    assert (full.issues_reported, full.issues_matched, full.bugs_found) == (3, 2, 1)
+    assert full.precision == 0.667
+    assert full.recall == 0.5
+    assert full.f1 == 0.571
+    assert full.missed == ["b2"]
+    assert full.recall_by_expected == {"axe": "1/2"}
+    assert [u["rule_id"] for u in full.unmatched] == ["r"]
+    assert [i.id for i in axe_only(issues)] == ["i1", "i2"]
+    assert score("none", [], truth, {}).precision is None

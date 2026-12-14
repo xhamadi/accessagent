@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact - Riverside Public Library</title>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <p class="brand"><a href="index.html">Riverside Public Library</a></p>
+    <nav aria-label="Main">
+      <ul class="nav">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="catalog.html">Catalog</a></li>
+        <li><a href="events.html">Events</a></li>
+        <li><a href="contact.html">Contact</a></li>
+        <li><a href="gallery.html">Gallery</a></li>
+        <li><a href="account.html">My account</a></li>
+        <li><a href="news.html">News</a></li>
+        <li><a href="help.html">Help</a></li>
+      </ul>
+    </nav>
+  </header>
+  <main id="main">
+    <h1>Contact us</h1>
+    <form action="contact.html" method="get" class="card">
+      <p class="muted">Fields in green are required.</p>
+      <label for="c-name">Your name</label>
+      <input id="c-name" type="text" name="name" autocomplete="name">
+      <label for="c-email">Email</label>
+      <input id="c-email" type="email" name="email" autocomplete="nope" data-gt="b21">
+      <label for="c-phone">Field 1</label>
+      <input id="c-phone" type="text" name="phone" data-gt="b22">
+      <p><span role="checkbox" class="fake-check" data-gt="b23 b24">I agree to the privacy policy</span></p>
+      <p data-gt="b26" class="muted">Required fields are marked in green.</p>
+      <button type="submit" aria-label="btn-submit-1" data-gt="b25">Send</button>
+      <p>
+        <button type="button" aria-label="Smaller text" style="width:16px;height:16px;min-height:0;padding:0;margin:0" data-gt="b27">-</button><button type="button" aria-label="Larger text" data-gt="b27" style="width:16px;height:16px;min-height:0;padding:0;margin:0">+</button>
+      </p>
+    </form>
+  </main>
+  <footer class="site-footer">
+    <p>Riverside Public Library, 12 River Street. Open Monday to Saturday, 9:00 to 19:00.</p>
+  </footer>
+</body>
+</html>

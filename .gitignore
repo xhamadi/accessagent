@@ -29,6 +29,7 @@ screenshots/
 out*.json
 benchmark/results/*
 !benchmark/results/.gitkeep
+!benchmark/results/seeded-*.json
 
 # Playwright
 test-results/

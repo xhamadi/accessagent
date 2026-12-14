@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fixture shop - Positive tabindex (not linked: keyboard agent regression test)</title>
+</head>
+<body>
+  <a href="#main">Skip to main content</a>
+  <main id="main">
+    <h1>Opening hours</h1>
+    <p><a href="about.html">About us</a></p>
+    <!-- tabindex=1 puts this link first in the Tab order; it is reachable, not unreachable. -->
+    <p><a href="contact.html" tabindex="1">Contact us</a></p>
+  </main>
+</body>
+</html>

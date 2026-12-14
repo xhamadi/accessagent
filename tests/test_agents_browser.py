@@ -236,3 +236,14 @@ async def test_keyboard_starts_at_top_even_if_page_moved_focus(
     assert result.complete
     assert result.issues == []
     assert len(result.focus_order) == 4
+
+
+async def test_keyboard_positive_tabindex_is_reachable(
+    context: BrowserContext, site_server: SiteServer
+) -> None:
+    """Regression: starting from the top skipped elements with tabindex > 0 (they come first)."""
+    result = await keyboard_audit(context, site_server.url("/tabindex.html"))
+    rules = sorted(i.rule_id for i in result.issues)
+    assert "keyboard-unreachable" not in rules
+    assert "keyboard-positive-tabindex" in rules
+    assert len(result.focus_order) == 3

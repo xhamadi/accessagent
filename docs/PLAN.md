@@ -123,16 +123,16 @@ phase's definition of done is fully ticked. Architecture and rules: see [`CLAUDE
 **Tasks**
 - `benchmark/site/`: local multi-page test site with deliberately seeded bugs across all agent categories; `ground_truth.json` lists each bug.
 - `benchmark/sites.txt`: 20-30 real public sites (varied: government, e-shop, university, news, Czech and international).
-- `benchmark/run.py`: runs axe-core only vs. full AccessAgent; stores raw results.
+- `benchmark/evaluate.py` (+ `accessagent/evaluation.py`): runs axe-core only vs. full AccessAgent on the seeded site; stores raw results. Real-site runner still to do.
 - Metrics: precision, recall, F1 on the seeded site; issues found per site, unique issues per tool, fix verification rate, runtime and LLM calls on real sites; manual check of a sample of LLM-reported issues for false positives.
 - `docs/EVALUATION.md`: method, results tables/charts, limitations, threats to validity.
 
 **Definition of done**
-- [ ] Seeded site with >= 30 documented bugs, ground truth in JSON
-- [ ] Benchmark reproducible with one command
-- [ ] Precision/recall/F1 reported for axe-only vs AccessAgent
-- [ ] Real-site comparison over 20-30 sites
-- [ ] `docs/EVALUATION.md` written with honest limitations
+- [x] Seeded site with >= 30 documented bugs, ground truth in JSON (50 bugs, 8 pages)
+- [x] Benchmark reproducible with one command (seeded site)
+- [x] Precision/recall/F1 reported for axe-only vs AccessAgent (seeded site; LLM run partial)
+- [ ] Real-site comparison over 20-30 sites (with Hammad)
+- [ ] `docs/EVALUATION.md` written with honest limitations (first draft done; real sites missing)
 
 ---
 

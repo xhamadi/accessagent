@@ -1,10 +1,48 @@
 # Status log
 
-Short log of unattended work sessions. Newest entries at the bottom.
+## Summary of the unattended run (2026-12-15)
+
+**Finished:** all four tasks.
+1. Plan: new Phase 6 "Security hardening" before deployment (Docker/HF is now Phase 7).
+2. Phase 3: LangGraph pipeline (crawl, audit, merge, fix, verify, report) with progress events;
+   fix agent (rule-based first, LLM only for plain-text values); verifier re-tests each fix in
+   the browser. CLI `--fix`.
+3. Phase 4: score, standalone HTML report with screenshot crops, FastAPI web UI with live
+   progress (SSE), SQLite history, JSON/HTML export, per-IP rate limit. The UI passes its own audit.
+4. Phase 5 (local part): benchmark site with 50 seeded bugs, `benchmark/evaluate.py`, and a
+   first draft of `docs/EVALUATION.md`. Without the LLM: axe-core alone found 22/50, AccessAgent
+   31/50 (precision 97%). With a partial LLM run: 35/50.
+
+Tests: 207 passed (1 live test deselected), ruff clean. Six commits, from `cb8e18d` to the
+Task 4 commit.
+
+**How to run** (PowerShell, project root):
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m accessagent serve                  # web UI on http://127.0.0.1:8000/
+.\.venv\Scripts\python.exe -m accessagent scan https://example.com --fix -n 3
+.\.venv\Scripts\python.exe benchmark\evaluate.py --no-llm        # benchmark, no Gemini calls
+```
+
+For the local test site: start `tests\fixtures\serve_site.py`, then run
+`accessagent scan http://127.0.0.1:8765/ --allow-localhost --fix`. To scan local pages from the
+web UI, use `accessagent serve --allow-localhost`.
 
 ## Needs Hammad
 
-(nothing yet)
+- **Full LLM benchmark run.** The Gemini free-tier quota ran out during the benchmark (HTTP 429
+  after 12 calls); the vision auditor covered only 2 of 8 pages. When the quota has reset, run
+  `.\.venv\Scripts\python.exe benchmark\evaluate.py` and update the LLM table in
+  `docs/EVALUATION.md`. Cached answers are reused, so it costs about 10-20 new calls.
+- **Real-website benchmark** (Phase 5): choose 20-30 sites for `benchmark/sites.txt` and run the
+  comparison together. A real-site runner is not written yet.
+- **The improved LLM link-fix prompt** (change the visible text, WCAG 2.5.3) has not been
+  re-tested against Gemini because of the quota.
+- **Groq and Ollama providers** are unit-tested with fakes only, not live.
+- **Docker Desktop** is not installed; it is needed from Phase 7 (ask before installing).
+- **Optional check:** open the web UI yourself (`accessagent serve`) and try a scan; I tested it
+  through the API, with automated audits and with tests, but not by clicking.
 
 ## Log
 
@@ -43,3 +81,16 @@ Short log of unattended work sessions. Newest entries at the bottom.
   from wherever the page had put focus (SPAs focus the heading), so header links looked
   unreachable. It now starts from a sentinel at the top of the page.
 - Tests: 202 passed, ruff clean.
+
+### Task 4 - Phase 5 (local part): benchmark
+- `benchmark/site/`: 8-page library site with 50 seeded bugs (23 axe, 14 vision, 9 keyboard,
+  4 manual-only), `ground_truth.json`, elements marked with `data-gt`.
+- `accessagent/evaluation.py` (matching, precision/recall/F1) + `benchmark/evaluate.py` (serves
+  the site, one scan, scores axe-only vs AccessAgent, writes `benchmark/results/seeded-*.json`).
+- No-LLM: axe-only 22/50 (P 100%, F1 0.61), AccessAgent 31/50 (P 97%, F1 0.76).
+- LLM run: Gemini 429 after 12 calls, vision covered 2 of 8 pages; AccessAgent 35/50
+  (P 98%, F1 0.82). Recorded as partial in `docs/EVALUATION.md` (see Needs Hammad).
+- Bug found by the benchmark and fixed with a regression test: after the Task 3 keyboard fix,
+  elements with positive tabindex looked unreachable; the walk now wraps around once.
+- `docs/EVALUATION.md` first draft: method, tables, misses, limitations.
+- Tests: 207 passed, ruff clean.

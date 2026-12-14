@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gallery - Riverside Public Library</title>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <p class="brand"><a href="index.html">Riverside Public Library</a></p>
+    <nav aria-label="Main">
+      <ul class="nav">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="catalog.html">Catalog</a></li>
+        <li><a href="events.html">Events</a></li>
+        <li><a href="contact.html">Contact</a></li>
+        <li><a href="gallery.html">Gallery</a></li>
+        <li><a href="account.html">My account</a></li>
+        <li><a href="news.html">News</a></li>
+        <li><a href="help.html">Help</a></li>
+      </ul>
+    </nav>
+  </header>
+  <main id="main">
+    <h1>Photo gallery</h1>
+    <a class="skip-top" href="#main" style="position:absolute; left:-9999px" data-gt="b32">Back to top</a>
+    <div class="carousel" data-gt="b33">
+      <img src="img/garden.svg" width="480" height="270" alt="image" data-gt="b28">
+      <img src="img/hall.svg" width="480" height="270" alt="DSC_0042" data-gt="b29">
+      <img src="img/kids.svg" width="480" height="270" alt="Kids corner with bean bags and picture books">
+    </div>
+    <script>
+      // Slides change every 3 seconds with no way to pause them.
+      const slides = document.querySelectorAll('.carousel img');
+      let current = 0;
+      setInterval(() => { slides.forEach((s, i) => { s.style.opacity = i === current ? '1' : '0.6'; }); current = (current + 1) % slides.length; }, 3000);
+    </script>
+    <form action="gallery.html" method="get">
+      <p>Order a print of this photo: <input type="image" src="img/cafe.svg" width="48" height="27" data-gt="b30"></p>
+    </form>
+    <p><a href="contact.html" aria-hidden="true" data-gt="b31">Ask about photo permissions</a></p>
+  </main>
+  <footer class="site-footer">
+    <p>Riverside Public Library, 12 River Street. Open Monday to Saturday, 9:00 to 19:00.</p>
+  </footer>
+</body>
+</html>

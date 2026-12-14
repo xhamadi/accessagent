@@ -1,0 +1,24 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 system-ui, "Segoe UI", Roboto, sans-serif; color: #1b1f24; background: #ffffff; }
+a { color: #1a5fb4; }
+.skip-link { position: absolute; left: -10000px; top: 0; }
+.skip-link:focus { left: 1rem; top: 1rem; background: #ffffff; padding: 0.5rem 1rem; z-index: 10; }
+.site-header, main, .site-footer { max-width: 60rem; margin: 0 auto; padding: 0 1.25rem; }
+.brand { font-weight: 700; font-size: 1.2rem; margin: 1rem 0 0.5rem; }
+.brand a { display: inline-block; padding: 0.25rem 0; }
+.nav { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin: 0 0 1rem; padding: 0; }
+.nav a { display: inline-block; padding: 0.35rem 0.25rem; min-height: 24px; }
+h1 { font-size: 2rem; margin: 1rem 0; }
+.muted { color: #4a5360; }
+.card { border: 1px solid #d3d9e1; border-radius: 0.5rem; padding: 1rem; margin: 1rem 0; }
+label { display: block; font-weight: 600; margin-top: 0.75rem; }
+input, select, textarea, button { font: inherit; }
+input[type="text"], input[type="email"], input[type="password"], input[type="search"], select, textarea {
+  display: block; padding: 0.5rem; border: 2px solid #5b6573; border-radius: 0.3rem; min-width: 16rem; }
+input[type="checkbox"] { width: 24px; height: 24px; vertical-align: middle; }
+button, .button { display: inline-block; padding: 0.5rem 1rem; min-height: 2.5rem; border: 2px solid #1a5fb4;
+  background: #1a5fb4; color: #ffffff; border-radius: 0.3rem; cursor: pointer; margin-top: 0.75rem; }
+table { border-collapse: collapse; }
+th, td { border-bottom: 1px solid #d3d9e1; padding: 0.4rem 0.6rem; text-align: left; }
+.site-footer { border-top: 1px solid #d3d9e1; margin-top: 2rem; color: #4a5360; }
+img { max-width: 100%; height: auto; }

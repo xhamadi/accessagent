@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" data-gt="b37">
+  <title>My account - Riverside Public Library</title>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="site-header">
+    <p class="brand"><a href="index.html">Riverside Public Library</a></p>
+    <nav aria-label="Main">
+      <ul class="nav">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="catalog.html">Catalog</a></li>
+        <li><a href="events.html">Events</a></li>
+        <li><a href="contact.html">Contact</a></li>
+        <li><a href="gallery.html">Gallery</a></li>
+        <li><a href="account.html">My account</a></li>
+        <li><a href="news.html">News</a></li>
+        <li><a href="help.html">Help</a></li>
+      </ul>
+    </nav>
+  </header>
+  <main id="main">
+    <h1 data-gt="b34">Sign in to your account</h1>
+    <form action="account.html" method="get" class="card">
+      <label for="a-card">Library card number</label>
+      <input id="a-card" type="text" name="card" autocomplete="username">
+      <input id="a-pin" type="password" name="pin" autocomplete="current-password" data-gt="b36">
+      <button type="button" tabindex="-1" data-gt="b38">Forgot your PIN?</button>
+      <div id="remember">
+        <label for="a-device">Device name</label>
+        <input id="a-device" type="text" name="device" data-gt="b35">
+        <label for="a-days">Remember me for (days)</label>
+        <input id="a-days" type="text" name="days" data-gt="b35">
+      </div>
+      <button type="submit">Sign in</button>
+    </form>
+    <script>
+      const first = document.getElementById('a-device');
+      const second = document.getElementById('a-days');
+      for (const field of [first, second]) {
+        field.addEventListener('keydown', (event) => {
+          if (event.key === 'Tab') { event.preventDefault(); (field === first ? second : first).focus(); }
+        });
+      }
+    </script>
+  </main>
+  <footer class="site-footer">
+    <p>Riverside Public Library, 12 River Street. Open Monday to Saturday, 9:00 to 19:00.</p>
+  </footer>
+</body>
+</html>

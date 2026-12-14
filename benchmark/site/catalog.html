@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catalog - Riverside Public Library</title>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <p class="brand"><a href="index.html">Riverside Public Library</a></p>
+    <nav aria-label="Main">
+      <ul class="nav">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="catalog.html">Catalog</a></li>
+        <li><a href="events.html">Events</a></li>
+        <li><a href="contact.html">Contact</a></li>
+        <li><a href="gallery.html">Gallery</a></li>
+        <li><a href="account.html">My account</a></li>
+        <li><a href="news.html">News</a></li>
+        <li><a href="help.html">Help</a></li>
+      </ul>
+    </nav>
+  </header>
+  <main id="main">
+    <h1>Search the catalog</h1>
+    <form action="catalog.html" method="get" class="card">
+      <input type="search" name="q" data-gt="b07">
+      <input type="text" name="author" placeholder="Author" data-gt="b08">
+      <select name="type" data-gt="b09">
+        <option>All types</option><option>Books</option><option>Films</option>
+      </select>
+      <button type="submit" data-gt="b10"><img src="img/search.svg" width="20" height="20" alt=""></button>
+    </form>
+    <h2>New this month</h2>
+    <table data-gt="b11">
+      <caption>New titles</caption>
+      <thead><tr><th id="h-title" scope="col">Title</th><th id="h-author" scope="col">Author</th><th scope="col">Available</th></tr></thead>
+      <tbody>
+        <tr><td headers="h-title">The River Keeper</td><td headers="h-author">Anna Novak</td><td headers="h-missing">Yes</td></tr>
+        <tr><td headers="h-title">Night Trains</td><td headers="h-author">Tom Berg</td><td>No</td></tr>
+      </tbody>
+    </table>
+    <p>Staff picks for this season are on our blog: <a href="news.html" data-gt="b12">read more</a></p>
+    <p><a href="help.html" tabindex="3" data-gt="b13">How to reserve a title</a></p>
+  </main>
+  <footer class="site-footer">
+    <p>Riverside Public Library, 12 River Street. Open Monday to Saturday, 9:00 to 19:00.</p>
+  </footer>
+</body>
+</html>
