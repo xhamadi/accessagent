@@ -131,10 +131,15 @@ Do not add paid services or dependencies that require a paid account.
 
 ## 10. Common commands (Windows, PowerShell)
 
+Always run tools through the venv's Python with `python -m`. Do not use `Activate.ps1` or the
+`.exe` launchers in `.venv\Scripts` (e.g. `pytest.exe`, `ruff.exe`): this venv was copied from
+another folder, so those still point to the old location. `python -m` is unaffected.
+
 ```powershell
-.\.venv\Scripts\Activate.ps1          # activate venv
-pip install -e ".[dev]"               # install package + dev tools
-python -m playwright install chromium # optional locally: BROWSER_CHANNEL=msedge uses installed Edge
-pytest                                # run tests
-ruff check . ; ruff format .          # lint + format
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pip install --no-deps -e .         # reinstall our package only (no downloads of deps)
+& $py -m pip install -e ".[dev]"            # full install (slow connection: add --timeout 120 --retries 10)
+& $py -m playwright install chromium        # optional locally: BROWSER_CHANNEL=msedge uses installed Edge
+& $py -m pytest                             # run tests
+& $py -m ruff check . ; & $py -m ruff format .   # lint + format
 ```
