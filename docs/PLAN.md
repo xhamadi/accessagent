@@ -135,7 +135,7 @@ phase's definition of done is fully ticked. Architecture and rules: see [`CLAUDE
 **Tasks**
 - `Dockerfile` (Playwright Python base image or slim + `playwright install --with-deps chromium`), non-root user, port 7860 for HF Spaces.
 - `.dockerignore`, healthcheck endpoint.
-- GitHub Actions: ruff, pytest (with Playwright Chromium), Docker build.
+- GitHub Actions: ruff, pytest (with Playwright Chromium), secret scan (`python scripts/check_secrets.py $(git ls-files)`), Docker build.
 - Deploy as a Hugging Face Docker Space; API keys as Space secrets; `ALLOW_LOCALHOST=false`.
 - Professional README: badges, what/why, Mermaid architecture diagram, demo GIF, quick start, configuration table, evaluation summary, security notes, roadmap, license.
 - `CONTRIBUTING.md`, issue templates (optional).

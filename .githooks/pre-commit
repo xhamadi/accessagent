@@ -1,0 +1,18 @@
+#!/bin/sh
+# Blocks commits that contain API keys or .env files.
+# Enable once per clone:  git config core.hooksPath .githooks
+root="$(git rev-parse --show-toplevel)" || exit 1
+
+if [ -n "$SECRET_SCAN_PYTHON" ]; then
+    py="$SECRET_SCAN_PYTHON"
+elif [ -x "$root/.venv/Scripts/python.exe" ]; then
+    py="$root/.venv/Scripts/python.exe"
+elif [ -x "$root/.venv/bin/python" ]; then
+    py="$root/.venv/bin/python"
+elif command -v python3 >/dev/null 2>&1; then
+    py=python3
+else
+    py=python
+fi
+
+exec "$py" "$root/scripts/check_secrets.py"

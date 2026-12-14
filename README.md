@@ -23,7 +23,8 @@ Requires Python 3.11+.
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-copy .env.example .env   # then add your API key
+copy .env.example .env   # then add your API key (.env is git-ignored)
+git config core.hooksPath .githooks   # pre-commit secret scan: blocks API keys and .env files
 # Browser: BROWSER_CHANNEL=msedge uses the Edge already installed on Windows.
 # To use Playwright's bundled Chromium instead, set BROWSER_CHANNEL= and run:
 .\.venv\Scripts\python.exe -m playwright install chromium
