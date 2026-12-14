@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Accessibility report: {{ r.target_url }}</title>
+<style>
+  :root {
+    --text: #1b1f24; --muted: #4a5360; --bg: #ffffff; --panel: #f4f6f9; --line: #d3d9e1;
+    --accent: #1a5fb4; --critical: #a4161a; --serious: #b3401a; --moderate: #7a5a00;
+    --minor: #285e8a; --ok: #1e6b34;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         color: var(--text); background: var(--bg); }
+  a { color: var(--accent); }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .skip { position: absolute; left: -10000px; }
+  .skip:focus { left: 1rem; top: 1rem; background: #fff; padding: .5rem 1rem; z-index: 10; }
+  header, main, footer { max-width: 72rem; margin: 0 auto; padding: 1.5rem; }
+  header { border-bottom: 1px solid var(--line); }
+  h1 { font-size: 1.75rem; margin: 0 0 .25rem; overflow-wrap: anywhere; }
+  h2 { font-size: 1.35rem; margin: 2rem 0 .75rem; }
+  h3 { font-size: 1.05rem; margin: 0 0 .35rem; }
+  .meta { color: var(--muted); margin: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem;
+           margin: 1.25rem 0 0; padding: 0; list-style: none; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: .5rem;
+          padding: .75rem 1rem; }
+  .card .value { display: block; font-size: 1.6rem; font-weight: 700; }
+  .card .label { color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; margin: .5rem 0; }
+  th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line);
+           vertical-align: top; }
+  td.num, th.num { text-align: right; }
+  .url { overflow-wrap: anywhere; }
+  .issue { border: 1px solid var(--line); border-left-width: 6px; border-radius: .5rem;
+           padding: 1rem; margin: 0 0 1rem; }
+  .sev-critical { border-left-color: var(--critical); }
+  .sev-serious { border-left-color: var(--serious); }
+  .sev-moderate { border-left-color: var(--moderate); }
+  .sev-minor { border-left-color: var(--minor); }
+  .tag { display: inline-block; border: 1px solid currentColor; border-radius: 1rem;
+         padding: 0 .55rem; font-size: .85rem; margin: 0 .35rem .35rem 0; }
+  .t-critical { color: var(--critical); } .t-serious { color: var(--serious); }
+  .t-moderate { color: var(--moderate); } .t-minor { color: var(--minor); }
+  .t-verified { color: var(--ok); } .t-failed { color: var(--critical); }
+  .t-unverifiable, .t-proposed { color: var(--muted); }
+  dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; margin: .5rem 0; }
+  dl.facts dt { color: var(--muted); }
+  dl.facts dd { margin: 0; overflow-wrap: anywhere; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: .35rem;
+        padding: .6rem .75rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+        font: .85rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; margin: .3rem 0; }
+  .evidence { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: .35rem; }
+  .fix { background: #f3f8f4; border: 1px solid #c6dccb; border-radius: .4rem; padding: .75rem;
+         margin-top: .75rem; }
+  .fix h4 { margin: 0 0 .35rem; font-size: 1rem; }
+  details summary { cursor: pointer; color: var(--accent); }
+  footer { color: var(--muted); border-top: 1px solid var(--line); }
+  @media print { .skip { display: none; } .issue { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the issues</a>
+<header>
+  <h1>Accessibility report: <span class="url">{{ r.target_url }}</span></h1>
+  <p class="meta">WCAG 2.2 level AA audit by AccessAgent {{ version }}, {{ r.finished_at.strftime("%Y-%m-%d %H:%M UTC") }}.
+    {{ r.pages | rejectattr("error") | list | length }} pages scanned in {{ "%.0f" | format(r.duration_seconds) }} s.</p>
+  <ul class="cards">
+    <li class="card"><span class="value">{{ "%.0f" | format(r.score) if r.score is not none else "n/a" }}<span class="label"> / 100</span></span><span class="label">Score ({{ grade }})</span></li>
+    {% if r.score_after_fixes is not none %}
+    <li class="card"><span class="value">{{ "%.0f" | format(r.score_after_fixes) }}<span class="label"> / 100</span></span><span class="label">Score with verified fixes</span></li>
+    {% endif %}
+    <li class="card"><span class="value">{{ r.issues | length }}</span><span class="label">Issues</span></li>
+    {% for s in severities %}
+    <li class="card"><span class="value t-{{ s.value }}">{{ severity_counts[s] }}</span><span class="label">{{ s.value | capitalize }}</span></li>
+    {% endfor %}
+    {% if fix_counts %}
+    <li class="card"><span class="value t-verified">{{ fix_counts["verified"] }}</span><span class="label">Fixes verified (of {{ r.fixes | length }})</span></li>
+    {% endif %}
+  </ul>
+</header>
+<main id="main" tabindex="-1">
+  <h2>Summary</h2>
+  <table>
+    <caption class="skip">Issues by source and severity</caption>
+    <thead><tr><th scope="col">Found by</th>{% for s in severities %}<th scope="col" class="num">{{ s.value | capitalize }}</th>{% endfor %}<th scope="col" class="num">Total</th></tr></thead>
+    <tbody>
+    {% for src in sources %}
+      <tr><th scope="row">{{ src.name }}</th>{% for s in severities %}<td class="num">{{ src.counts[s] }}</td>{% endfor %}<td class="num">{{ src.counts.values() | sum }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if r.duplicates_merged %}<p>{{ r.duplicates_merged }} duplicate reports from several agents were merged.</p>{% endif %}
+  {% if r.llm and r.llm.disabled_reason %}<p>The vision AI was not used for the whole scan: {{ r.llm.disabled_reason }}</p>{% endif %}
+
+  <h2>Pages</h2>
+  <table>
+    <caption class="skip">Score and number of issues per page</caption>
+    <thead><tr><th scope="col">Page</th><th scope="col" class="num">Score</th><th scope="col" class="num">Issues</th></tr></thead>
+    <tbody>
+    {% for p in pages %}
+      <tr><td class="url"><a href="{{ p.url | http_url }}">{{ p.url }}</a></td><td class="num">{{ "%.0f" | format(p.score) }}</td><td class="num">{{ p.issues }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if failed_pages %}
+  <p>Pages that could not be scanned:</p>
+  <ul>{% for p in failed_pages %}<li class="url">{{ p.url }}: {{ p.error }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  {% for severity, items in by_severity %}
+  <h2>{{ severity.value | capitalize }} issues ({{ items | length }})</h2>
+  {% for v in items %}
+  {% set i = v.issue %}
+  <article class="issue sev-{{ severity.value }}" aria-labelledby="issue-{{ i.id }}">
+    <h3 id="issue-{{ i.id }}">{{ i.title }}</h3>
+    <p>
+      <span class="tag t-{{ severity.value }}">{{ severity.value | capitalize }}</span>
+      {% if v.criterion %}<span class="tag">WCAG {{ v.criterion.number }} {{ v.criterion.name }} ({{ v.criterion.level }})</span>{% endif %}
+      <span class="tag">{{ v.source }}{% if i.confidence is not none %}, confidence {{ "%.0f" | format(i.confidence * 100) }}%{% endif %}</span>
+      {% for a in v.also %}<span class="tag">also: {{ a }}</span>{% endfor %}
+    </p>
+    <p>{{ i.description }}</p>
+    {% if i.failure_summary %}<p>{{ i.failure_summary }}</p>{% endif %}
+    <dl class="facts">
+      <dt>Page</dt><dd><a href="{{ i.page_url | http_url }}">{{ i.page_url }}</a></dd>
+      <dt>Element</dt><dd><code>{{ i.selector }}</code></dd>
+      {% if v.criterion_url %}<dt>Learn more</dt><dd><a href="{{ v.criterion_url | http_url }}">{% if v.criterion %}Understanding WCAG {{ v.criterion.number }}{% else %}Rule documentation{% endif %}</a></dd>{% endif %}
+    </dl>
+    {% if v.evidence %}<img class="evidence" src="{{ v.evidence }}" alt="Screenshot of the element with this issue">{% endif %}
+    {% if i.html_snippet %}
+    <details><summary>HTML of the element</summary><pre><code>{{ i.html_snippet }}</code></pre></details>
+    {% endif %}
+    {% if v.fix %}
+    {% set f = v.fix %}
+    <section class="fix" aria-label="Fix">
+      <h4>Fix <span class="tag t-{{ f.status }}">{{ status_labels[f.status] }}</span>{% if f.method == "llm" %}<span class="tag">suggested by AI, review the wording</span>{% endif %}</h4>
+      <p>{{ f.explanation }}</p>
+      {% if f.before_code %}<p>Before:</p><pre><code>{{ f.before_code }}</code></pre>{% endif %}
+      <p>{% if f.patch %}After:{% else %}Suggested change:{% endif %}</p><pre><code>{{ f.fix_code }}</code></pre>
+      {% if f.verification_note %}<p>Verification: {{ f.verification_note }}</p>{% endif %}
+    </section>
+    {% endif %}
+  </article>
+  {% endfor %}
+  {% endfor %}
+  {% if not r.issues %}<p>No issues were found on the scanned pages. Automated tools cannot find every problem; manual testing is still recommended.</p>{% endif %}
+</main>
+<footer>
+  <p>Generated by AccessAgent {{ version }}. Agents: {{ r.agents | join(", ") }}. axe-core {{ r.axe_version or "?" }}.
+  Automated testing finds only part of all accessibility barriers; test with real users and assistive technology too.</p>
+</footer>
+</body>
+</html>

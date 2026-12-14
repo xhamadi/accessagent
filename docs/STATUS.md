@@ -27,3 +27,19 @@ Short log of unattended work sessions. Newest entries at the bottom.
   link fix failed verification because the model only added aria-label and kept "click here"
   (the verifier caught it). Prompt now asks to change visible text; not re-run against Gemini.
 - Tests: 184 passed, ruff clean.
+
+### Task 3 - Phase 4: reporter, web UI, scan history
+- Score 0-100 per page and site, plus "score with verified fixes" (`docs/SCORING.md`).
+- Standalone HTML report (Jinja2, autoescape, only http(s) links, evidence crops of every issue
+  embedded as data URIs, no scripts, strict CSP when served). CLI writes it next to the JSON.
+- FastAPI app (`python -m accessagent serve`): start scan, SSE live progress, result, history
+  (SQLite), HTML/JSON export, per-IP rate limit, queue limit, server-side page/time/LLM limits,
+  URL safety check before a scan is accepted, security headers + CSP. Scans run in worker threads.
+- Web UI (plain HTML/CSS/JS, no build step, all scanned text via textContent).
+- Self-audit: home page with axe + vision + keyboard (3 Gemini calls) found 1 real issue (history
+  links showed only the target URL) - fixed. Scan view, history view and report: 0 issues with
+  axe + keyboard.
+- Bug found by the self-audit and fixed with a regression test: the keyboard agent started Tab
+  from wherever the page had put focus (SPAs focus the heading), so header links looked
+  unreachable. It now starts from a sentinel at the top of the page.
+- Tests: 202 passed, ruff clean.

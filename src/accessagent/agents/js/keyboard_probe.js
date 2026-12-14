@@ -49,9 +49,15 @@ const baseline = new Map();
 
 window.__accessagentKb = {
   setup() {
-    if (document.activeElement && document.activeElement !== document.body) {
-      document.activeElement.blur();
-    }
+    // Start Tab from the top of the page. Blurring is not enough: browsers continue Tab from
+    // where focus was (pages often focus a heading on load). A focused, non-tabbable sentinel
+    // as the first element of <body> moves the starting point to the top.
+    const sentinel = document.createElement('span');
+    sentinel.tabIndex = -1;
+    sentinel.setAttribute('data-accessagent-kb-start', '');
+    sentinel.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden';
+    (document.body || document.documentElement).prepend(sentinel);
+    sentinel.focus({ preventScroll: true });
     const els = [...document.querySelectorAll(FOCUSABLE)];
     for (const el of els) baseline.set(idOf(el), [signature(el), parentSignature(el)]);
     return els.length;
@@ -60,7 +66,8 @@ window.__accessagentKb = {
   active() {
     const el = deepActive();
     const href = location.href;
-    if (!el || el === document.body || el === document.documentElement) {
+    if (!el || el === document.body || el === document.documentElement
+        || el.hasAttribute('data-accessagent-kb-start')) {
       return { is_body: true, href };
     }
     const id = idOf(el);

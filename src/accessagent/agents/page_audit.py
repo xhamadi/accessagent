@@ -13,6 +13,7 @@ import re
 
 from playwright.async_api import Error
 
+from accessagent.agents.imaging import crop_selector
 from accessagent.agents.rule_auditor import audit_page
 from accessagent.agents.vision_auditor import VisionUnavailableError
 from accessagent.crawler.crawler import VisitedPage
@@ -112,7 +113,48 @@ async def process_page(
             record.agent_errors.append(f"keyboard: failed ({short_error(exc)})")
             logger.warning("Keyboard audit failed on %s: %s", page_url, short_error(exc))
 
+    if shot_dir is not None and agents.shrinker is not None:
+        await _save_evidence(visit, session, issues, shot_dir, index)
+
     record.issue_count = len(issues)
     session.emit({"type": "page_done", "url": page_url, "index": index, "issues": len(issues)})
     logger.info("Scanned %s: %d issues", page_url, len(issues))
     return issues
+
+
+MAX_EVIDENCE_PER_PAGE = 40
+
+
+async def _save_evidence(
+    visit: VisitedPage, session: ScanSession, issues: list[Issue], shot_dir, index: int
+) -> None:
+    """Save a small crop of each issue's element (vision issues already have one)."""
+    settings = session.settings
+    shrinker = session.agents.shrinker
+    base = session.screenshot_base
+    folder = shot_dir / "evidence"
+    saved = 0
+    for issue in issues:
+        if issue.evidence_path is not None or saved >= MAX_EVIDENCE_PER_PAGE:
+            continue
+        try:
+            data = await asyncio.wait_for(
+                crop_selector(
+                    visit.page,
+                    issue.selector,
+                    shrinker,  # type: ignore[arg-type]
+                    max_px=settings.vision_image_max_px,
+                    quality=settings.vision_jpeg_quality,
+                ),
+                settings.page_timeout_seconds,
+            )
+        except (Error, TimeoutError) as exc:
+            logger.debug("No evidence crop for %s: %s", issue.selector, short_error(exc))
+            continue
+        if not data:
+            continue
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"{index:03d}-{issue.id}.jpg"
+        path.write_bytes(data)
+        issue.evidence_path = (path.relative_to(base) if base else path).as_posix()
+        saved += 1

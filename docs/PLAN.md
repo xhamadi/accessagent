@@ -100,20 +100,21 @@ phase's definition of done is fully ticked. Architecture and rules: see [`CLAUDE
 ## Phase 4 - Reporter + web UI + scan history
 
 **Tasks**
-- `report/dedup.py`: merge duplicates across agents and pages (same selector + criterion, site-wide template issues).
+- `report/dedup.py`: merge duplicates across agents (done in Phase 3); template issues share one fix.
 - `report/scoring.py`: documented score (0-100) weighted by severity and page count.
-- `report/wcag.py`: WCAG 2.2 AA criteria table (number, name, level, principle, URL).
+- WCAG 2.2 AA criteria table: `accessagent/wcag.py` (number, name, level, Understanding URL).
 - `report/html.py`: Jinja2 HTML report (summary, score, issues by criterion, fixes with verification status); the report itself must be accessible.
-- `api/`: FastAPI app: `POST /api/scans`, `GET /api/scans/{id}` (status + result), `GET /api/scans` (history), `GET /reports/{id}`; background scan task; SQLite storage.
+- `api/`: FastAPI app: `POST /api/scans`, `GET /api/scans/{id}` (status + result), `GET /api/scans` (history), `GET /api/scans/{id}/events` (SSE), `GET /api/scans/{id}/report.html|.json`; scans run in worker threads; SQLite storage.
+- Evidence: a small JPEG crop of every issue's element, embedded in the standalone HTML report.
 - Web UI: simple, clean, accessible form + progress + report view; no frontend build step.
 - Rate limit scans per client; SSRF guard and limits enforced on the API.
 
 **Definition of done**
-- [ ] JSON + HTML report generated for every scan
-- [ ] Score formula documented in docs
-- [ ] Web UI can start a scan, show progress and show the report; history lists past scans
-- [ ] Web UI and HTML report pass AccessAgent's own audit with no serious issues
-- [ ] API tests (FastAPI TestClient), SQLite tests
+- [x] JSON + HTML report generated for every scan
+- [x] Score formula documented in docs (`docs/SCORING.md`)
+- [x] Web UI can start a scan, show progress and show the report; history lists past scans
+- [x] Web UI and HTML report pass AccessAgent's own audit with no serious issues
+- [x] API tests (FastAPI TestClient), SQLite tests
 
 ---
 

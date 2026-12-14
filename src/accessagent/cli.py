@@ -18,6 +18,7 @@ from accessagent.browser import BrowserLaunchError
 from accessagent.config import Settings
 from accessagent.crawler.url_safety import UnsafeUrlError
 from accessagent.models import ScanResult, Severity
+from accessagent.report.html import save_report
 from accessagent.scanner import run_scan, save_result
 
 app = typer.Typer(
@@ -141,10 +142,35 @@ def scan(
         raise typer.Exit(code=1) from exc
 
     save_result(result, out)
+    report_path = out.with_suffix(".html")
+    save_report(result, report_path, evidence_base=out.parent)
     print_summary(result)
     console.print(f"\nFull result: [bold]{out}[/]")
+    console.print(f"HTML report: [bold]{report_path}[/]")
     if any(p.screenshot_path for p in result.pages):
         console.print(f"Screenshots: [bold]{screenshot_dir / result.scan_id}[/]")
+
+
+@app.command()
+def serve(
+    host: Annotated[str, typer.Option(help="Interface to listen on.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="Port.")] = 8000,
+    allow_localhost: Annotated[
+        bool,
+        typer.Option("--allow-localhost", help="Allow scanning localhost (local testing only)."),
+    ] = False,
+) -> None:
+    """Start the web UI and API (FastAPI + Uvicorn)."""
+    import uvicorn
+
+    from accessagent.api.app import create_app
+
+    settings = Settings()
+    if allow_localhost:
+        settings = settings.model_copy(update={"allow_localhost": True})
+    _configure_logging(settings.log_level)
+    console.print(f"AccessAgent web UI: [bold]http://{host}:{port}/[/]")
+    uvicorn.run(create_app(settings), host=host, port=port, log_level="warning")
 
 
 def print_summary(result: ScanResult) -> None:
@@ -169,6 +195,13 @@ def print_summary(result: ScanResult) -> None:
     counts = result.issues_by_severity()
     severity_line = "  ".join(f"[{SEVERITY_STYLE[s]}]{s.value}: {n}[/]" for s, n in counts.items())
     console.print(f"Issues:   {len(result.issues)} total   {severity_line}")
+    if result.score is not None:
+        after = (
+            f"  (with verified fixes: {result.score_after_fixes:.0f})"
+            if result.score_after_fixes is not None
+            else ""
+        )
+        console.print(f"Score:    {result.score:.0f}/100{after}")
     console.print(f"Agents:   {', '.join(result.agents) or '-'}")
     if result.llm is not None:
         _print_llm_usage(result)

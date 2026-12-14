@@ -2,7 +2,7 @@
 
 > Multi-agent AI accessibility auditor for WCAG 2.2 AA - finds what rule-based tools miss, writes fixes, and verifies them in a real browser.
 
-**Status: Phase 3 done - LangGraph pipeline: crawl, audit (axe, vision LLM, keyboard), deduplicate, fix and verify fixes in a browser (CLI).** See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+**Status: Phase 4 done - CLI and web UI: crawl, audit (axe, vision LLM, keyboard), fix and verify in a browser, score, HTML/JSON report, scan history.** See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 ## What it will do
 
@@ -76,6 +76,18 @@ sub-resources the page tries to load. Try it on the built-in test site, which ha
 .\.venv\Scripts\python.exe tests\fixtures\serve_site.py      # terminal 1
 .\.venv\Scripts\python.exe -m accessagent scan http://127.0.0.1:8765/ --allow-localhost   # terminal 2
 ```
+
+### Web UI
+
+```powershell
+.\.venv\Scripts\python.exe -m accessagent serve            # http://127.0.0.1:8000/
+```
+
+Start a scan, follow its progress live, open the report and browse past scans. The API
+(`/api/docs`) enforces the URL safety check and the page, time and LLM limits server-side, and
+rate-limits scans per client (`API_SCANS_PER_HOUR_PER_IP`). Every scan writes `result.json` and a
+standalone `report.html` (screenshots of each problem embedded) under `DATA_DIR`. The CLI writes
+the HTML report next to the JSON file. The score is explained in [docs/SCORING.md](docs/SCORING.md).
 
 Tests never call a real LLM. One optional live test checks the configured provider:
 `.\.venv\Scripts\python.exe -m pytest -m live`.

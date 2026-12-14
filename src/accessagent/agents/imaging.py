@@ -53,6 +53,27 @@ class ImageShrinker:
             self._page = None
 
 
+async def crop_selector(
+    page: PlaywrightPage,
+    selector: str,
+    shrinker: ImageShrinker,
+    *,
+    max_px: int,
+    quality: float,
+    margin: tuple[float, float] = (16, 12),
+) -> bytes | None:
+    """Small JPEG of the element matched by ``selector`` (None if not found or not visible)."""
+    if not selector or ">>>" in selector or selector.strip() in {"html", "body"}:
+        return None
+    box = await page.locator(selector).first.bounding_box(timeout=1000)
+    if not box or box["width"] < 1 or box["height"] < 1:
+        return None
+    scroll = await page.evaluate("() => [scrollX, scrollY]")
+    doc_box = Box(box["x"] + scroll[0], box["y"] + scroll[1], box["width"], box["height"])
+    png = await crop_element(page, doc_box, margin=margin)
+    return await shrinker.shrink(png, max_px=max_px, quality=quality)
+
+
 async def crop_element(page: PlaywrightPage, box: Box, *, margin: tuple[float, float]) -> bytes:
     """Full-resolution PNG of ``box`` (document coordinates) plus a margin of context."""
     size = await page.evaluate(

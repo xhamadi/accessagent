@@ -83,6 +83,18 @@ class Settings(BaseSettings):
         default=40, ge=0, le=500, description="Distinct issues (by markup) that get a fix per scan."
     )
 
+    # Web app (scan history, API limits). Limits are enforced server-side.
+    database_path: Path = Path("data/accessagent.db")
+    data_dir: Path = Path("data/scans")
+    api_max_concurrent_scans: int = Field(default=1, ge=1, le=8)
+    api_max_queued_scans: int = Field(default=5, ge=1, le=100)
+    api_scans_per_hour_per_ip: int = Field(default=10, ge=1, le=1000)
+    api_allow_llm: bool = Field(default=True, description="Let web users enable the vision AI.")
+    trust_proxy_headers: bool = Field(
+        default=False,
+        description="Use X-Forwarded-For for the client IP (only behind a trusted proxy).",
+    )
+
     log_level: str = "INFO"
 
     @field_validator(

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AccessAgent - WCAG 2.2 AA accessibility audit</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header">
+  <div class="wrap">
+    <p class="brand"><a href="#/">AccessAgent</a></p>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="#/">New scan</a></li>
+        <li><a href="#/history">History</a></li>
+        <li><a href="https://www.w3.org/TR/WCAG22/">WCAG 2.2</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap" tabindex="-1">
+  <section id="view-new" aria-labelledby="new-title">
+    <h1 id="new-title">Check a website for accessibility</h1>
+    <p class="lead">AccessAgent audits pages against WCAG 2.2 level AA (the standard behind the
+      European Accessibility Act). Rule checks, a vision AI and a keyboard-only test find
+      problems; each one gets a code fix that is verified in a real browser.</p>
+    <form id="scan-form" class="panel" novalidate>
+      <div class="field">
+        <label for="url">Website address</label>
+        <input id="url" name="url" type="url" inputmode="url" autocomplete="url"
+               placeholder="https://example.com" required aria-describedby="url-hint url-error">
+        <p id="url-hint" class="hint">Only public websites. Pages are checked one by one, politely.</p>
+        <p id="url-error" class="error" role="alert"></p>
+      </div>
+      <div class="field">
+        <label for="max-pages">Maximum number of pages</label>
+        <input id="max-pages" name="max_pages" type="number" min="1" max="10" value="5"
+               aria-describedby="pages-hint">
+        <p id="pages-hint" class="hint">The server allows up to <span id="pages-limit">10</span> pages per scan.</p>
+      </div>
+      <fieldset class="field">
+        <legend>Options</legend>
+        <div class="check">
+          <input id="fix" name="fix" type="checkbox" checked>
+          <label for="fix">Write code fixes and verify them in the browser</label>
+        </div>
+        <div class="check">
+          <input id="use-llm" name="use_llm" type="checkbox" checked aria-describedby="llm-hint">
+          <label for="use-llm">Use the vision AI (finds unclear alt text, link text and labels)</label>
+        </div>
+        <p id="llm-hint" class="hint">Without the AI the scan is faster but finds fewer problems.</p>
+      </fieldset>
+      <button type="submit" class="button">Start scan</button>
+    </form>
+    <section class="panel recent" aria-labelledby="recent-title">
+      <h2 id="recent-title">Recent scans</h2>
+      <div id="recent-list"></div>
+    </section>
+  </section>
+
+  <section id="view-scan" aria-labelledby="scan-title" hidden>
+    <h1 id="scan-title" tabindex="-1">Scan</h1>
+    <p class="target" id="scan-target"></p>
+    <div class="panel">
+      <h2>Progress</h2>
+      <p id="scan-status" class="status" role="status" aria-live="polite"></p>
+      <progress id="scan-progress" max="5" value="0" aria-labelledby="scan-status"></progress>
+      <details>
+        <summary>Show details</summary>
+        <ol id="scan-log" class="log"></ol>
+      </details>
+    </div>
+    <div id="scan-result"></div>
+  </section>
+
+  <section id="view-history" aria-labelledby="history-title" hidden>
+    <h1 id="history-title" tabindex="-1">Scan history</h1>
+    <div id="history-list"></div>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>AccessAgent is open source. Automated tests find only part of all accessibility barriers;
+      always test with real users and assistive technology too.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -226,3 +226,13 @@ async def test_scan_disables_vision_after_config_error_mid_scan(site_server: Sit
     assert result.llm.disabled_reason == "API key rejected"
     assert len(provider.requests) == 1  # not retried on the next page
     assert any("vision: disabled" in e for e in result.pages[0].agent_errors)
+
+
+async def test_keyboard_starts_at_top_even_if_page_moved_focus(
+    context: BrowserContext, site_server: SiteServer
+) -> None:
+    """Regression: a page that focuses its heading on load made the agent skip the header."""
+    result = await keyboard_audit(context, site_server.url("/autofocus.html"))
+    assert result.complete
+    assert result.issues == []
+    assert len(result.focus_order) == 4

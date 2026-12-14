@@ -68,9 +68,9 @@ class AgentSet:
     def attach(
         self, context: BrowserContext, evidence_root: Path | None, evidence_base: Path | None
     ) -> None:
+        self.shrinker = ImageShrinker(context)  # also used for evidence crops
         if self.client is None:
             return
-        self.shrinker = ImageShrinker(context)
         self.vision = VisionAuditor(
             self.client,
             self.settings,

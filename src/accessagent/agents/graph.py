@@ -30,6 +30,7 @@ from accessagent.agents.verifier import Verifier
 from accessagent.crawler.crawler import Crawler
 from accessagent.models import Fix, Issue, Page, ScanResult, SkippedUrl
 from accessagent.report.dedup import merge_duplicates
+from accessagent.report.scoring import score_after_fixes, site_score
 from accessagent.session import ScanSession
 
 
@@ -132,6 +133,9 @@ async def report(state: ScanState, runtime: Runtime[ScanSession]) -> dict[str, A
         fixes=state.get("fixes", []),
         notes=state.get("notes", []),
     )
+    result.score = site_score(result.pages, result.issues)
+    if result.fixes:
+        result.score_after_fixes = score_after_fixes(result.pages, result.issues, result.fixes)
     return {"result": result}
 
 

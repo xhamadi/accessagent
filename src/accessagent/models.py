@@ -174,6 +174,10 @@ class ScanResult(BaseModel):
     duplicates_merged: int = 0
     fixes: list[Fix] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list, description="Scan-level warnings.")
+    score: float | None = Field(default=None, description="0-100, see docs/SCORING.md.")
+    score_after_fixes: float | None = Field(
+        default=None, description="Score if every verified fix were applied."
+    )
 
     def fix_counts(self) -> dict[str, int]:
         """Number of fixes per status (zeros included)."""

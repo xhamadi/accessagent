@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fixture shop - Autofocus (not linked: keyboard agent regression test)</title>
+</head>
+<body>
+  <a href="#main">Skip to main content</a>
+  <nav><a href="/">Home</a> <a href="about.html">About</a></nav>
+  <main id="main">
+    <h1 id="title" tabindex="-1">Order status</h1>
+    <p><a href="contact.html">Contact us</a></p>
+  </main>
+  <!-- Single-page apps move focus to the new heading; Tab must still start at the top. -->
+  <script>document.getElementById('title').focus();</script>
+</body>
+</html>
