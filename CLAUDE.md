@@ -94,10 +94,15 @@ Do not add paid services or dependencies that require a paid account.
 
 ## 6. Security rules (the app is public)
 
-- **SSRF protection**: in the deployed app, refuse to scan localhost, private, loopback, link-local,
-  reserved and multicast addresses (IPv4 and IPv6). Resolve DNS and check every resolved IP,
-  and re-check after redirects. Only `http`/`https` schemes. Controlled by `ALLOW_PRIVATE_TARGETS`
-  (default `false`; only set `true` locally, e.g. for the benchmark site).
+- **SSRF protection** (`crawler/url_safety.py`, `browser.py`): only `http`/`https`, no credentials
+  in URLs, and every resolved IP must be public (blocks loopback, private, link-local, CGNAT,
+  reserved, multicast, IPv4-mapped IPv6). Applied to the start URL, every crawled URL, robots.txt
+  and sitemap fetches (each redirect hop), and *every browser request* via `RequestGuard`
+  (Playwright route; redirects are fetched with `max_redirects=0` and their target checked
+  before the browser follows). Service workers are blocked so they cannot bypass routing.
+  `ALLOW_LOCALHOST=true` (CLI: `--allow-localhost`) permits loopback only, for local testing and
+  the benchmark; other private ranges are never allowed. Residual risk: DNS rebinding between
+  check and request; mitigate with network egress rules in deployment.
 - **Limits**: enforce `MAX_PAGES_PER_SCAN`, `SCAN_TIMEOUT_SECONDS`, per-page timeout and
   `CRAWL_DELAY_SECONDS`. Limits are enforced server-side, never trusted from the client.
 - **Secrets** only in `.env` (git-ignored). Keep `.env.example` complete and secret-free.

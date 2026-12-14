@@ -1,0 +1,190 @@
+"""Command-line interface: ``python -m accessagent scan <url>``."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections import Counter
+from pathlib import Path
+from typing import Annotated
+
+import typer
+from rich.console import Console
+from rich.logging import RichHandler
+from rich.table import Table
+
+from accessagent import __version__
+from accessagent.browser import BrowserLaunchError
+from accessagent.config import Settings
+from accessagent.crawler.url_safety import UnsafeUrlError
+from accessagent.models import ScanResult, Severity
+from accessagent.scanner import run_scan, save_result
+
+app = typer.Typer(
+    name="accessagent",
+    help="AccessAgent - multi-agent WCAG 2.2 AA accessibility auditor.",
+    no_args_is_help=True,
+    add_completion=False,
+)
+console = Console()
+
+SEVERITY_STYLE = {
+    Severity.CRITICAL: "bold red",
+    Severity.SERIOUS: "red",
+    Severity.MODERATE: "yellow",
+    Severity.MINOR: "cyan",
+}
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        console.print(f"accessagent {__version__}")
+        raise typer.Exit
+
+
+@app.callback()
+def main(
+    version: Annotated[
+        bool | None,
+        typer.Option("--version", callback=_version_callback, is_eager=True, help="Show version."),
+    ] = None,
+) -> None:
+    """AccessAgent command-line interface."""
+
+
+@app.command()
+def scan(
+    url: Annotated[str, typer.Argument(help="Start URL, e.g. https://example.com")],
+    max_pages: Annotated[
+        int | None, typer.Option("--max-pages", "-n", min=1, help="Maximum pages to scan.")
+    ] = None,
+    out: Annotated[
+        Path, typer.Option("--out", "-o", help="Where to write the JSON result.")
+    ] = Path("results/scan.json"),
+    timeout: Annotated[
+        float | None, typer.Option("--timeout", min=1, help="Time limit for the whole scan (s).")
+    ] = None,
+    delay: Annotated[
+        float | None, typer.Option("--delay", min=0, help="Delay between page loads (s).")
+    ] = None,
+    browser_channel: Annotated[
+        str | None,
+        typer.Option("--browser-channel", help='Browser channel, e.g. "msedge". Default: .env'),
+    ] = None,
+    allow_localhost: Annotated[
+        bool,
+        typer.Option("--allow-localhost", help="Allow scanning localhost (local testing only)."),
+    ] = False,
+    screenshots: Annotated[
+        bool, typer.Option("--screenshots/--no-screenshots", help="Save full-page screenshots.")
+    ] = True,
+    verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Show debug logs.")] = False,
+) -> None:
+    """Crawl a website and audit every page with axe-core (WCAG 2.2 A + AA)."""
+    settings = Settings()
+    overrides: dict[str, object] = {"save_screenshots": screenshots}
+    if timeout is not None:
+        overrides["scan_timeout_seconds"] = timeout
+    if delay is not None:
+        overrides["crawl_delay_seconds"] = delay
+    if browser_channel is not None:
+        overrides["browser_channel"] = browser_channel or None
+    if allow_localhost:
+        overrides["allow_localhost"] = True
+    if max_pages is not None and max_pages > settings.max_pages_per_scan:
+        overrides["max_pages_per_scan"] = max_pages
+    settings = settings.model_copy(update=overrides)
+    _configure_logging("DEBUG" if verbose else settings.log_level)
+
+    out = out.resolve()
+    screenshot_dir = out.parent / "screenshots"
+    console.print(
+        f"Scanning [bold]{url}[/] (max {max_pages or settings.max_pages_per_scan} pages)..."
+    )
+    try:
+        result = asyncio.run(
+            run_scan(
+                url,
+                settings,
+                max_pages=max_pages,
+                screenshot_dir=screenshot_dir,
+                screenshot_base=out.parent,
+            )
+        )
+    except UnsafeUrlError as exc:
+        console.print(f"[bold red]Refusing to scan:[/] {exc}")
+        raise typer.Exit(code=2) from exc
+    except BrowserLaunchError as exc:
+        console.print(f"[bold red]Browser error:[/] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    save_result(result, out)
+    print_summary(result)
+    console.print(f"\nFull result: [bold]{out}[/]")
+    if any(p.screenshot_path for p in result.pages):
+        console.print(f"Screenshots: [bold]{screenshot_dir / result.scan_id}[/]")
+
+
+def print_summary(result: ScanResult) -> None:
+    """Print a short, readable overview of a scan."""
+    ok_pages = [p for p in result.pages if p.error is None]
+    failed = len(result.pages) - len(ok_pages)
+    console.print()
+    console.rule("[bold]AccessAgent scan summary")
+    console.print(f"Target:   {result.target_url}")
+    console.print(
+        f"Pages:    {len(ok_pages)} scanned"
+        + (f", {failed} failed" if failed else "")
+        + f"  (stopped: {result.stop_reason.replace('_', ' ')}, {result.duration_seconds:.1f}s)"
+    )
+    if result.skipped:
+        reasons = Counter(s.reason for s in result.skipped)
+        detail = ", ".join(f"{n} {r.replace('_', ' ')}" for r, n in reasons.most_common())
+        console.print(f"Skipped:  {detail}")
+    if result.blocked_requests:
+        console.print(f"Blocked:  {len(result.blocked_requests)} unsafe browser requests")
+
+    counts = result.issues_by_severity()
+    severity_line = "  ".join(f"[{SEVERITY_STYLE[s]}]{s.value}: {n}[/]" for s, n in counts.items())
+    console.print(f"Issues:   {len(result.issues)} total   {severity_line}")
+
+    for page in result.pages:
+        if page.error:
+            console.print(f"[red]  ! {page.url}: {page.error}[/]")
+
+    if not result.issues:
+        return
+    groups: dict[str, list] = {}
+    for issue in result.issues:
+        groups.setdefault(issue.rule_id, []).append(issue)
+    top = sorted(groups.values(), key=lambda g: (g[0].severity.rank, -len(g)))[:5]
+
+    table = Table(title="Top 5 issues", title_justify="left", show_lines=False)
+    table.add_column("Severity")
+    table.add_column("WCAG")
+    table.add_column("Rule")
+    table.add_column("Problem")
+    table.add_column("Elements", justify="right")
+    table.add_column("Pages", justify="right")
+    for group in top:
+        first = group[0]
+        table.add_row(
+            f"[{SEVERITY_STYLE[first.severity]}]{first.severity.value}[/]",
+            ", ".join(first.wcag_criteria) or "-",
+            first.rule_id,
+            first.title,
+            str(len(group)),
+            str(len({i.page_url for i in group})),
+        )
+    console.print(table)
+
+
+def _configure_logging(level: str) -> None:
+    logging.basicConfig(
+        level=level.upper(),
+        format="%(message)s",
+        handlers=[RichHandler(console=console, show_path=False, show_time=False)],
+        force=True,
+    )
+    for noisy in ("httpx", "httpcore", "asyncio"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)

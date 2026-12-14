@@ -2,7 +2,7 @@
 
 > Multi-agent AI accessibility auditor for WCAG 2.2 AA - finds what rule-based tools miss, writes fixes, and verifies them in a real browser.
 
-**Status: early development (Phase 0 - setup).** See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+**Status: Phase 1 done - crawler + axe-core audit CLI.** See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 ## What it will do
 
@@ -29,6 +29,35 @@ copy .env.example .env   # then add your API key
 .\.venv\Scripts\python.exe -m playwright install chromium
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe -m ruff check .
+```
+
+## Usage
+
+```powershell
+.\.venv\Scripts\python.exe -m accessagent scan https://example.com --max-pages 5 --out results/scan.json
+```
+
+The scan crawls same-site pages (links and `sitemap.xml`), respects `robots.txt`, waits
+`CRAWL_DELAY_SECONDS` between page loads, runs axe-core (WCAG 2.0/2.1/2.2 A + AA) on every page,
+saves a full-page screenshot of each page under `results/screenshots/<scan-id>/`, writes the full
+result as JSON and prints a summary (pages, issues by severity, top 5 issues).
+
+| Option | Meaning |
+|--------|---------|
+| `--max-pages, -n` | Maximum pages to visit (default `MAX_PAGES_PER_SCAN`) |
+| `--out, -o` | JSON output path (default `results/scan.json`) |
+| `--timeout` | Time limit for the whole scan in seconds |
+| `--delay` | Delay between page loads in seconds |
+| `--browser-channel` | e.g. `msedge`; default from `BROWSER_CHANNEL` (empty = bundled Chromium) |
+| `--allow-localhost` | Allow loopback targets - local testing only |
+| `--no-screenshots` | Skip screenshots |
+
+Localhost, private and internal addresses are refused (SSRF protection), including redirects and
+sub-resources the page tries to load. Try it on the built-in test site, which has known bugs:
+
+```powershell
+.\.venv\Scripts\python.exe tests\fixtures\serve_site.py      # terminal 1
+.\.venv\Scripts\python.exe -m accessagent scan http://127.0.0.1:8765/ --allow-localhost   # terminal 2
 ```
 
 ## License

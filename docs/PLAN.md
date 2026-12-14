@@ -31,24 +31,27 @@ phase's definition of done is fully ticked. Architecture and rules: see [`CLAUDE
 ## Phase 1 - Crawler + axe-core audit (CLI, JSON output)
 
 **Tasks**
-- `config.py`: settings via `pydantic-settings` (limits, delays, `ALLOW_PRIVATE_TARGETS`, `BROWSER_CHANNEL`, `HEADLESS`).
-- `browser.py`: single helper that launches Playwright with the configured channel (Edge locally, bundled Chromium in Docker/CI).
-- `crawler/url_safety.py`: SSRF guard (scheme check, DNS resolve, block private/loopback/link-local/reserved IPv4+IPv6, re-check after redirects).
-- `crawler/robots.py`: robots.txt fetch + check (stdlib `urllib.robotparser`), user agent `AccessAgent`.
-- `crawler/crawler.py`: async Playwright BFS crawler: same registrable domain only, URL normalisation (strip fragments, dedupe), max pages, crawl delay, per-page timeout, total scan timeout, skip non-HTML.
-- `agents/rule_auditor.py`: run axe-core with WCAG 2.0/2.1/2.2 A+AA tags; map results to the `Issue` model.
-- `models.py`: Pydantic models `ScanConfig`, `Page`, `Issue`, `ScanResult`.
-- `cli.py`: `accessagent scan <url> --max-pages N --out result.json`.
-- Tests with local HTML fixtures (crawler link discovery, robots handling, SSRF guard cases, axe mapping).
+- `config.py`: settings via `pydantic-settings` (limits, delays, `ALLOW_LOCALHOST`, `BROWSER_CHANNEL`, `HEADLESS`).
+- `browser.py`: single helper that launches Playwright with the configured channel (Edge locally, bundled Chromium in Docker/CI), plus `RequestGuard` that checks every browser request and redirect hop.
+- `crawler/url_safety.py`: SSRF guard (scheme check, DNS resolve, block private/loopback/link-local/reserved IPv4+IPv6, re-check after redirects); `ALLOW_LOCALHOST` allows loopback only.
+- `crawler/robots.py`: robots.txt fetch + check (stdlib `urllib.robotparser`), user agent `AccessAgent`, Crawl-delay honoured (capped).
+- `crawler/sitemap.py`: sitemap.xml / sitemap index / gzip discovery (from robots.txt or `/sitemap.xml`).
+- `crawler/crawler.py`: async Playwright BFS crawler: same host only (`www.` ignored), URL normalisation (strip fragments, dedupe), links first then sitemap URLs, max pages, crawl delay, per-page timeout, total scan timeout, skip non-HTML.
+- `agents/rule_auditor.py`: inject the bundled axe-core 4.14 (no download) and run WCAG 2.0/2.1/2.2 A+AA tags; map results to the `Issue` model.
+- `models.py`: Pydantic models `Issue`, `Page`, `SkippedUrl`, `ScanResult`.
+- `scanner.py`: orchestration (crawl -> axe -> full-page screenshot per page).
+- `cli.py`: `python -m accessagent scan <url> --max-pages N --out results/scan.json` with a terminal summary.
+- Tests with a local fixture site (`tests/fixtures/site`) served on 127.0.0.1: crawler, robots, sitemap, SSRF guard, axe mapping, limits, CLI.
 
 **Definition of done**
-- [ ] `accessagent scan https://example.com --max-pages 5 --out out.json` produces valid JSON
-- [ ] Crawler stays on domain, respects robots.txt, max pages and delay
-- [ ] SSRF guard blocks `localhost`, `127.0.0.1`, `10.x`, `192.168.x`, `169.254.169.254`, `::1`, and DNS names resolving to them
-- [ ] axe violations mapped to WCAG criteria with severity
-- [ ] One failing page does not abort the scan (error recorded in result)
-- [ ] Unit + browser tests pass; ruff clean
-- [ ] README "Usage" section updated
+- [x] `python -m accessagent scan https://example.com --max-pages 5 --out results/scan.json` produces valid JSON
+- [x] Crawler stays on domain, respects robots.txt, max pages and delay
+- [x] SSRF guard blocks `localhost`, `127.0.0.1`, `10.x`, `192.168.x`, `169.254.169.254`, `::1`, and DNS names resolving to them (also browser sub-requests and redirects)
+- [x] axe violations mapped to WCAG criteria with severity
+- [x] One failing page does not abort the scan (error recorded in result)
+- [x] Full-page screenshot saved per page (for Phase 2)
+- [x] Unit + browser tests pass; ruff clean
+- [x] README "Usage" section updated
 
 ---
 
@@ -133,7 +136,7 @@ phase's definition of done is fully ticked. Architecture and rules: see [`CLAUDE
 - `Dockerfile` (Playwright Python base image or slim + `playwright install --with-deps chromium`), non-root user, port 7860 for HF Spaces.
 - `.dockerignore`, healthcheck endpoint.
 - GitHub Actions: ruff, pytest (with Playwright Chromium), Docker build.
-- Deploy as a Hugging Face Docker Space; API keys as Space secrets; `ALLOW_PRIVATE_TARGETS=false`.
+- Deploy as a Hugging Face Docker Space; API keys as Space secrets; `ALLOW_LOCALHOST=false`.
 - Professional README: badges, what/why, Mermaid architecture diagram, demo GIF, quick start, configuration table, evaluation summary, security notes, roadmap, license.
 - `CONTRIBUTING.md`, issue templates (optional).
 

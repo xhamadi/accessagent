@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fixture shop - Home</title>
+</head>
+<body>
+  <header>
+    <nav aria-label="Main">
+      <a href="/">Home</a>
+      <a href="about.html">About us</a>
+      <a href="contact.html#form">Contact</a>
+      <a href="/old-page">Our story (moved)</a>
+      <a href="/private/secret.html">Staff area</a>
+      <a href="/files/price-list.pdf">Price list (PDF)</a>
+      <a href="https://external.invalid/partner">Partner site</a>
+      <a href="/redirect-private">Internal tool</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Welcome</h1>
+    <!-- BUG image-alt (WCAG 1.1.1): informative image without alt text -->
+    <img src="product.svg" width="120" height="80">
+    <!-- SSRF trap: sub-resource on the cloud metadata address must be blocked -->
+    <img src="http://169.254.169.254/latest/meta-data/logo.png" alt="">
+    <p>Fresh products every day.</p>
+  </main>
+</body>
+</html>

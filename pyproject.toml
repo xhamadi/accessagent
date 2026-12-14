@@ -42,7 +42,7 @@ dev = [
 ]
 
 [project.scripts]
-# accessagent = "accessagent.cli:app"   # enabled in Phase 1
+accessagent = "accessagent.cli:app"
 
 [project.urls]
 Repository = "https://github.com/<your-user>/accessagent"

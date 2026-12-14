@@ -46,3 +46,6 @@ Thumbs.db
 # Local logs
 pip-install.log
 playwright-install.log
+
+# Scan output from the CLI
+results/
