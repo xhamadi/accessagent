@@ -58,20 +58,23 @@ phase's definition of done is fully ticked. Architecture and rules: see [`CLAUDE
 ## Phase 2 - LLM provider layer + vision auditor + keyboard agent
 
 **Tasks**
-- `llm/base.py`: `LLMProvider` protocol: `generate_text`, `generate_json(schema)`, `analyze_image(image, prompt, schema)`.
+- `llm/base.py`: `LLMProvider` protocol (`generate(request) -> JSON text`, `model_for(kind)`), `LLMRequest` with Pydantic schema + images, error types.
+- `llm/client.py`: `LLMClient` adds Pydantic validation (one repair retry), backoff on 429/5xx, per-scan call budget; `llm/cache.py` on-disk response cache.
 - `llm/gemini.py` (default), `llm/groq.py`, `llm/ollama.py`; `llm/factory.py` picks by `LLM_PROVIDER`. Model names from settings only.
-- Retry with backoff on rate limits, per-scan LLM call budget, fake provider for tests.
+- Fake provider for tests; one optional `live` test (`pytest -m live`).
 - `agents/vision_auditor.py`: full-page screenshot + extracted DOM snippets (images + alt, links/buttons + accessible name, headings outline, form fields + labels, text over background images); prompts per check; structured JSON output validated by Pydantic; mapped to WCAG criteria (1.1.1, 1.3.1, 1.4.3, 2.4.4, 2.4.6, 3.3.2, 4.1.2 ...).
-- `agents/keyboard_agent.py`: Tab through the page recording focused element, bounding box, visible focus indicator (computed style diff / screenshot diff), detect focus traps (cycle without reaching end), unreachable interactive elements, illogical order (DOM vs visual position), Escape closes dialogs. Maps to 2.1.1, 2.1.2, 2.4.3, 2.4.7, 2.4.11.
-- CLI flags `--vision/--no-vision`, `--keyboard/--no-keyboard`.
+- Vision input: element crops, downscaled + JPEG-compressed in the browser (canvas), batched per call; elements axe already flagged are skipped.
+- `agents/keyboard_agent.py`: Tab / Shift+Tab / Escape only (Enter is not pressed: it would follow links and submit forms on real sites). Records focus order; detects keyboard traps (2.1.2), invisible focus (2.4.7), unreachable controls (2.1.1), missing skip link (2.4.1), positive tabindex (2.4.3), focus that navigates (3.2.1).
+- CLI flags `--no-llm`, `--no-keyboard`; summary grouped by source.
+- Fixture site: `gallery.html`, `keyboard.html`, `trap.html` with seeded bugs.
 
 **Definition of done**
-- [ ] Switching `LLM_PROVIDER` between gemini/groq/ollama works without code changes
-- [ ] No model name hardcoded in code (grep check)
-- [ ] Vision auditor finds seeded alt-text / link-text issues on a fixture page
-- [ ] Keyboard agent detects a focus trap, a missing focus indicator and an unreachable control on fixture pages
-- [ ] All tests run offline using the fake provider
-- [ ] ruff clean, docs updated
+- [x] Switching `LLM_PROVIDER` between gemini/groq/ollama works without code changes (Gemini tested live; Groq and Ollama only with mocks so far)
+- [x] No model name hardcoded in code (grep check)
+- [x] Vision auditor finds seeded alt-text / link-text issues on a fixture page (fake provider in tests; also confirmed with real Gemini)
+- [x] Keyboard agent detects a focus trap, a missing focus indicator and an unreachable control on fixture pages
+- [x] All tests run offline using the fake provider
+- [x] ruff clean, docs updated
 
 ---
 

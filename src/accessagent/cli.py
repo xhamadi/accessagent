@@ -78,9 +78,21 @@ def scan(
     screenshots: Annotated[
         bool, typer.Option("--screenshots/--no-screenshots", help="Save full-page screenshots.")
     ] = True,
+    no_llm: Annotated[
+        bool,
+        typer.Option(
+            "--no-llm", help="Skip the vision auditor (no LLM calls): axe + keyboard only."
+        ),
+    ] = False,
+    no_keyboard: Annotated[
+        bool, typer.Option("--no-keyboard", help="Skip the keyboard agent.")
+    ] = False,
     verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Show debug logs.")] = False,
 ) -> None:
-    """Crawl a website and audit every page with axe-core (WCAG 2.2 A + AA)."""
+    """Crawl a website and audit every page for WCAG 2.2 A + AA.
+
+    Agents: axe-core rules, a vision LLM (semantic issues) and a keyboard-only walk.
+    """
     settings = Settings()
     overrides: dict[str, object] = {"save_screenshots": screenshots}
     if timeout is not None:
@@ -91,6 +103,10 @@ def scan(
         overrides["browser_channel"] = browser_channel or None
     if allow_localhost:
         overrides["allow_localhost"] = True
+    if no_llm:
+        overrides["llm_enabled"] = False
+    if no_keyboard:
+        overrides["keyboard_enabled"] = False
     if max_pages is not None and max_pages > settings.max_pages_per_scan:
         overrides["max_pages_per_scan"] = max_pages
     settings = settings.model_copy(update=overrides)
@@ -147,13 +163,19 @@ def print_summary(result: ScanResult) -> None:
     counts = result.issues_by_severity()
     severity_line = "  ".join(f"[{SEVERITY_STYLE[s]}]{s.value}: {n}[/]" for s, n in counts.items())
     console.print(f"Issues:   {len(result.issues)} total   {severity_line}")
+    console.print(f"Agents:   {', '.join(result.agents) or '-'}")
+    if result.llm is not None:
+        _print_llm_usage(result)
 
     for page in result.pages:
         if page.error:
             console.print(f"[red]  ! {page.url}: {page.error}[/]")
+        for note in page.agent_errors:
+            console.print(f"[yellow]  ~ {page.url}: {note}[/]")
 
     if not result.issues:
         return
+    _print_source_table(result)
     groups: dict[str, list] = {}
     for issue in result.issues:
         groups.setdefault(issue.rule_id, []).append(issue)
@@ -161,6 +183,7 @@ def print_summary(result: ScanResult) -> None:
 
     table = Table(title="Top 5 issues", title_justify="left", show_lines=False)
     table.add_column("Severity")
+    table.add_column("Source")
     table.add_column("WCAG")
     table.add_column("Rule")
     table.add_column("Problem")
@@ -170,12 +193,44 @@ def print_summary(result: ScanResult) -> None:
         first = group[0]
         table.add_row(
             f"[{SEVERITY_STYLE[first.severity]}]{first.severity.value}[/]",
+            first.source,
             ", ".join(first.wcag_criteria) or "-",
             first.rule_id,
             first.title,
             str(len(group)),
             str(len({i.page_url for i in group})),
         )
+    console.print(table)
+
+
+def _print_llm_usage(result: ScanResult) -> None:
+    llm = result.llm
+    if llm is None:
+        return
+    if llm.calls or llm.cache_hits or llm.disabled_reason is None:
+        line = (
+            f"LLM:      {llm.provider} {llm.vision_model or ''}  "
+            f"{llm.calls}/{llm.max_calls} calls, {llm.cache_hits} from cache"
+        )
+        if llm.budget_exhausted:
+            line += "  [yellow](call limit reached)[/]"
+        console.print(line)
+    if llm.disabled_reason:
+        console.print(f"[yellow]Vision auditor off: {llm.disabled_reason}[/]")
+
+
+def _print_source_table(result: ScanResult) -> None:
+    """Issues grouped by the agent that found them, split by severity."""
+    table = Table(title="Issues by source", title_justify="left")
+    table.add_column("Source")
+    for severity in Severity:
+        table.add_column(severity.value, justify="right", style=SEVERITY_STYLE[severity])
+    table.add_column("Total", justify="right")
+    for source in ("axe", "vision", "keyboard"):
+        if source not in result.agents:
+            continue
+        counts = result.issues_by_severity(source)
+        table.add_row(source, *(str(counts.get(s, 0)) for s in Severity), str(sum(counts.values())))
     console.print(table)
 
 
@@ -186,5 +241,5 @@ def _configure_logging(level: str) -> None:
         handlers=[RichHandler(console=console, show_path=False, show_time=False)],
         force=True,
     )
-    for noisy in ("httpx", "httpcore", "asyncio"):
+    for noisy in ("httpx", "httpcore", "asyncio", "google_genai"):
         logging.getLogger(noisy).setLevel(logging.WARNING)

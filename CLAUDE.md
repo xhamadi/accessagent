@@ -90,7 +90,13 @@ Do not add paid services or dependencies that require a paid account.
   Model names change often: before changing defaults, check the provider's current model list.
 - Ask the LLM for structured JSON and validate it with Pydantic; handle invalid output gracefully (retry once, then record the failure).
 - Respect free-tier rate limits: retry with exponential backoff on 429, cap total LLM calls per scan.
-- Tests never call real LLM APIs. Use a fake provider in tests.
+- Agents call `LLMClient.generate_json` (cache, budget, retries, validation), never a provider directly.
+  Responses are cached in `LLM_CACHE_DIR` (key = provider, model, prompt, schema, image hashes).
+- Send small inputs: element crops downscaled to `VISION_IMAGE_MAX_PX` and JPEG-compressed, batched.
+- Tests never call real LLM APIs. Use the fake provider in `tests/fakes.py`. `tests/conftest.py` forces
+  `LLM_ENABLED=false` and empty keys; the only exception is tests marked `live`, which are
+  deselected by default and run with `python -m pytest -m live`.
+- The keyboard agent never presses Enter on scanned sites (it would follow links / submit forms).
 
 ## 6. Security rules (the app is public)
 

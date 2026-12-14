@@ -49,3 +49,6 @@ playwright-install.log
 
 # Scan output from the CLI
 results/
+
+# LLM response cache
+.cache/

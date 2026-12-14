@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fixture shop - Newsletter</title>
+</head>
+<body>
+  <main>
+    <h1>Newsletter</h1>
+    <p><a href="/">Back to the shop</a></p>
+    <!-- BUG keyboard trap (WCAG 2.1.2): Tab and Shift+Tab bounce between the two fields,
+         Escape does nothing -->
+    <div id="signup">
+      <label for="trap-name">Name</label> <input id="trap-name" type="text">
+      <label for="trap-email">Email</label> <input id="trap-email" type="email">
+    </div>
+    <p><a href="about.html">Read about us</a></p>
+  </main>
+  <script>
+    const first = document.getElementById('trap-name');
+    const second = document.getElementById('trap-email');
+    for (const field of [first, second]) {
+      field.addEventListener('keydown', (event) => {
+        if (event.key === 'Tab') {
+          event.preventDefault();
+          (field === first ? second : first).focus();
+        }
+      });
+    }
+  </script>
+</body>
+</html>

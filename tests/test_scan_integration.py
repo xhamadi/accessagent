@@ -64,7 +64,16 @@ def full_scan(full_scan_run: FullScan) -> ScanResult:
 
 def test_crawler_discovers_same_site_pages(full_scan: ScanResult) -> None:
     ok = {_path(p.final_url or p.url) for p in full_scan.pages if p.error is None}
-    assert ok == {"/", "/about.html", "/contact.html", "/sitemap-only.html", "/moved-target.html"}
+    assert ok == {
+        "/",
+        "/about.html",
+        "/contact.html",
+        "/gallery.html",
+        "/keyboard.html",
+        "/trap.html",
+        "/sitemap-only.html",
+        "/moved-target.html",
+    }
     assert full_scan.stop_reason == "completed"
 
     via = {_path(p.url): p.found_via for p in full_scan.pages}
@@ -113,7 +122,23 @@ def test_axe_issues_have_expected_rules_and_fields(full_scan: ScanResult) -> Non
     contrast = next(i for i in full_scan.issues if i.rule_id == "color-contrast")
     assert contrast.wcag_criterion == "1.4.3"
 
-    assert all(i.source == "axe" for i in full_scan.issues)
+    axe_rules = {i.rule_id for i in full_scan.issues if i.source == "axe"}
+    assert not {r for r in axe_rules if r.startswith(("keyboard-", "vision-"))}
+    assert {i.source for i in full_scan.issues} == {"axe", "keyboard"}  # LLM off in tests
+
+
+def test_keyboard_agent_runs_on_every_page(full_scan: ScanResult) -> None:
+    found = {(_path(i.page_url), i.rule_id) for i in full_scan.issues if i.source == "keyboard"}
+    assert found == {
+        ("/", "keyboard-skip-link"),
+        ("/keyboard.html", "keyboard-focus-not-visible"),
+        ("/keyboard.html", "keyboard-unreachable"),
+        ("/trap.html", "keyboard-trap"),
+    }
+    assert full_scan.agents == ["axe", "keyboard"]
+    assert full_scan.llm is None
+    ok_pages = [p for p in full_scan.pages if p.error is None]
+    assert all(p.keyboard_traversal_complete is not None for p in ok_pages)
     assert len({i.id for i in full_scan.issues}) == len(full_scan.issues)
     for page in full_scan.pages:
         if page.error is None:
@@ -179,6 +204,7 @@ def test_cli_scan_writes_json_and_prints_summary(
     )
     assert result.exit_code == 0, result.output
     assert "Top 5 issues" in result.output
+    assert "Issues by source" in result.output
     assert "critical" in result.output
     data = ScanResult.model_validate(json.loads(out.read_text(encoding="utf-8")))
     assert len(data.pages) == 3

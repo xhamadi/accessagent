@@ -97,10 +97,33 @@ def site_server() -> Iterator[SiteServer]:
         yield state
 
 
+@pytest.fixture(autouse=True)
+def _no_real_llm(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never call a real LLM: environment variables override the local .env file.
+
+    Only tests marked ``live`` (run with ``pytest -m live``) keep the real configuration.
+    """
+    if request.node.get_closest_marker("live"):
+        return
+    monkeypatch.setenv("LLM_ENABLED", "false")
+    monkeypatch.setenv("LLM_CACHE_ENABLED", "false")
+    for var in ("GEMINI_API_KEY", "GROQ_API_KEY"):
+        monkeypatch.setenv(var, "")
+
+
 def make_test_settings() -> Settings:
-    """Browser-test settings: channel from local .env, plus fast localhost-friendly limits."""
+    """Browser-test settings: channel from local .env, plus fast localhost-friendly limits.
+
+    The LLM is always off and no API key is kept, even in module-scoped fixtures that run
+    before the per-test ``_no_real_llm`` guard. Tests that need the vision auditor enable it
+    and pass a fake provider.
+    """
     return Settings().model_copy(
         update={
+            "llm_enabled": False,
+            "llm_cache_enabled": False,
+            "gemini_api_key": None,
+            "groq_api_key": None,
             "allow_localhost": True,
             "crawl_delay_seconds": 0.0,
             "scan_timeout_seconds": 60.0,

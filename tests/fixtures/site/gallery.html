@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fixture shop - Gallery</title>
+  <style>
+    .hero { background: url(hero.svg) center / cover; width: 640px; height: 220px; padding: 24px; }
+    /* BUG vision text-over-image (WCAG 1.4.3): pale text over a pale photo */
+    .hero p { color: #f4e9b0; font-size: 18px; margin: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Gallery</h1>
+    <div class="hero"><p>Summer sale: all apples half price until Sunday</p></div>
+    <h2>Our orchard</h2>
+    <!-- BUG vision alt-text (WCAG 1.1.1): alt is a file name, meaningless to screen reader users -->
+    <img src="photo.svg" alt="image123.jpg" width="240" height="160">
+    <!-- BUG vision link-purpose (WCAG 2.4.4): generic link text -->
+    <p>Want to know how we grow them? <a href="about.html">click here</a></p>
+    <!-- Good image for contrast: meaningful alt text -->
+    <img src="product.svg" alt="Green crate of fresh apples" width="120" height="80">
+  </main>
+</body>
+</html>

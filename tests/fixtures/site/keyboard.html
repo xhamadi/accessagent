@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fixture shop - Account</title>
+  <style>
+    /* BUG keyboard focus-not-visible (WCAG 2.4.7): focus outline removed, nothing replaces it */
+    .no-focus:focus, .no-focus:focus-visible { outline: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Your account</h1>
+    <p><a href="/" class="no-focus">Back to the shop</a></p>
+    <p><a href="about.html">About us</a></p>
+    <!-- BUG keyboard unreachable (WCAG 2.1.1): tabindex="-1" removes the button from the Tab order -->
+    <button type="button" tabindex="-1">Save draft</button>
+    <button type="button">Cancel</button>
+  </main>
+</body>
+</html>

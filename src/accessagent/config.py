@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
+from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -43,11 +45,55 @@ class Settings(BaseSettings):
     # Output
     save_screenshots: bool = True
 
+    # Agents
+    llm_enabled: bool = Field(default=True, description="False = axe + keyboard only (--no-llm).")
+    keyboard_enabled: bool = True
+
+    # LLM provider (model names come only from the environment, never from code)
+    llm_provider: Literal["gemini", "groq", "ollama"] = "gemini"
+    gemini_api_key: SecretStr | None = None
+    gemini_text_model: str | None = None
+    gemini_vision_model: str | None = None
+    groq_api_key: SecretStr | None = None
+    groq_text_model: str | None = None
+    groq_vision_model: str | None = None
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_text_model: str | None = None
+    ollama_vision_model: str | None = None
+
+    llm_max_calls_per_scan: int = Field(default=60, ge=0, le=1000)
+    llm_max_retries: int = Field(default=3, ge=0, le=10)
+    llm_timeout_seconds: float = Field(default=90.0, gt=0, le=600)
+    llm_cache_enabled: bool = True
+    llm_cache_dir: Path = Path(".cache/llm")
+    llm_cache_ttl_days: float = Field(default=30.0, gt=0)
+
+    # Vision auditor
+    vision_batch_size: int = Field(default=6, ge=1, le=20)
+    vision_max_elements_per_page: int = Field(default=18, ge=0, le=200)
+    vision_image_max_px: int = Field(default=384, ge=64, le=1536)
+    vision_jpeg_quality: float = Field(default=0.6, gt=0, le=1)
+    vision_min_confidence: float = Field(default=0.6, ge=0, le=1)
+
+    # Keyboard agent
+    keyboard_max_tab_presses: int = Field(default=250, ge=10, le=2000)
+
     log_level: str = "INFO"
 
-    @field_validator("browser_channel", mode="before")
+    @field_validator(
+        "browser_channel",
+        "gemini_text_model",
+        "gemini_vision_model",
+        "groq_text_model",
+        "groq_vision_model",
+        "ollama_text_model",
+        "ollama_vision_model",
+        "gemini_api_key",
+        "groq_api_key",
+        mode="before",
+    )
     @classmethod
-    def _empty_channel_is_none(cls, value: object) -> object:
+    def _empty_is_none(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
             return None
         return value

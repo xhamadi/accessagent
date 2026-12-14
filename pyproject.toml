@@ -54,8 +54,11 @@ packages = ["src/accessagent"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# Live tests call the real LLM API (quota, network): run them explicitly with `pytest -m live`.
+addopts = "-m 'not live'"
 markers = [
     "browser: tests that launch a real Chromium via Playwright",
+    "live: calls a real LLM API with the key from .env (run with: pytest -m live)",
 ]
 
 [tool.ruff]

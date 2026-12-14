@@ -44,6 +44,12 @@ class Issue(BaseModel):
     failure_summary: str | None = None
     help_url: str | None = None
     source: IssueSource
+    confidence: float | None = Field(
+        default=None, ge=0, le=1, description="Model confidence (vision issues only)."
+    )
+    evidence_path: str | None = Field(
+        default=None, description="Cropped screenshot of the element (vision issues)."
+    )
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -72,6 +78,29 @@ class Page(BaseModel):
     needs_review_count: int = 0
     load_time_ms: int | None = None
     error: str | None = None
+    agent_errors: list[str] = Field(
+        default_factory=list, description="Non-fatal failures of individual agents on this page."
+    )
+    vision_elements_reviewed: int = 0
+    focus_order: list[str] = Field(
+        default_factory=list, description="Selectors in the order Tab visited them."
+    )
+    keyboard_traversal_complete: bool | None = None
+
+
+class LLMUsage(BaseModel):
+    """How the LLM was used during a scan (no secrets)."""
+
+    provider: str
+    vision_model: str | None = None
+    calls: int = 0
+    cache_hits: int = 0
+    max_calls: int = 0
+    budget_exhausted: bool = False
+    errors: int = 0
+    disabled_reason: str | None = Field(
+        default=None, description="Why the vision auditor stopped early (configuration, quota)."
+    )
 
 
 class SkippedUrl(BaseModel):
@@ -99,15 +128,18 @@ class ScanResult(BaseModel):
     blocked_requests: list[str] = Field(
         default_factory=list, description="Browser requests blocked by the URL safety guard."
     )
+    agents: list[str] = Field(default_factory=list, description='e.g. ["axe", "vision"]')
+    llm: LLMUsage | None = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property
     def duration_seconds(self) -> float:
         return round((self.finished_at - self.started_at).total_seconds(), 2)
 
-    def issues_by_severity(self) -> dict[Severity, int]:
+    def issues_by_severity(self, source: IssueSource | None = None) -> dict[Severity, int]:
         """Issue counts for every severity level (zeros included), most severe first."""
         counts = dict.fromkeys(Severity, 0)
         for issue in self.issues:
-            counts[issue.severity] += 1
+            if source is None or issue.source == source:
+                counts[issue.severity] += 1
         return counts

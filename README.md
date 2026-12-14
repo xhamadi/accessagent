@@ -2,7 +2,7 @@
 
 > Multi-agent AI accessibility auditor for WCAG 2.2 AA - finds what rule-based tools miss, writes fixes, and verifies them in a real browser.
 
-**Status: Phase 1 done - crawler + axe-core audit CLI.** See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+**Status: Phase 2 done - crawler, axe-core, vision LLM auditor and keyboard agent (CLI).** See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 ## What it will do
 
@@ -38,10 +38,19 @@ git config core.hooksPath .githooks   # pre-commit secret scan: blocks API keys 
 .\.venv\Scripts\python.exe -m accessagent scan https://example.com --max-pages 5 --out results/scan.json
 ```
 
-The scan crawls same-site pages (links and `sitemap.xml`), respects `robots.txt`, waits
-`CRAWL_DELAY_SECONDS` between page loads, runs axe-core (WCAG 2.0/2.1/2.2 A + AA) on every page,
-saves a full-page screenshot of each page under `results/screenshots/<scan-id>/`, writes the full
-result as JSON and prints a summary (pages, issues by severity, top 5 issues).
+The scan crawls same-site pages (links and `sitemap.xml`), respects `robots.txt` and waits
+`CRAWL_DELAY_SECONDS` between page loads. Every page is checked by three agents:
+
+| Source | What it checks |
+|--------|----------------|
+| `axe` | axe-core rules (WCAG 2.0/2.1/2.2 A + AA) |
+| `vision` | A vision LLM reviews small crops of images, links, buttons, form fields, headings and text over images: meaningless alt text, unclear link/button text, unreadable text over images, unclear labels. Elements axe already flagged are skipped. Needs `GEMINI_API_KEY` (or another provider) in `.env`. |
+| `keyboard` | Tab / Shift+Tab / Escape only: keyboard traps, invisible focus, unreachable controls, missing skip link, positive tabindex. |
+
+LLM use is capped by `LLM_MAX_CALLS_PER_SCAN`, retried with backoff on rate limits and cached in
+`.cache/llm`, so re-scanning unchanged pages costs no quota. The scan saves a full-page screenshot
+of each page (and the crops behind vision findings) under `results/screenshots/<scan-id>/`,
+writes the full result as JSON and prints a summary (issues by source and severity, top 5 issues).
 
 | Option | Meaning |
 |--------|---------|
@@ -52,6 +61,8 @@ result as JSON and prints a summary (pages, issues by severity, top 5 issues).
 | `--browser-channel` | e.g. `msedge`; default from `BROWSER_CHANNEL` (empty = bundled Chromium) |
 | `--allow-localhost` | Allow loopback targets - local testing only |
 | `--no-screenshots` | Skip screenshots |
+| `--no-llm` | Skip the vision auditor (no LLM calls): axe + keyboard only |
+| `--no-keyboard` | Skip the keyboard agent |
 
 Localhost, private and internal addresses are refused (SSRF protection), including redirects and
 sub-resources the page tries to load. Try it on the built-in test site, which has known bugs:
@@ -60,6 +71,9 @@ sub-resources the page tries to load. Try it on the built-in test site, which ha
 .\.venv\Scripts\python.exe tests\fixtures\serve_site.py      # terminal 1
 .\.venv\Scripts\python.exe -m accessagent scan http://127.0.0.1:8765/ --allow-localhost   # terminal 2
 ```
+
+Tests never call a real LLM. One optional live test checks the configured provider:
+`.\.venv\Scripts\python.exe -m pytest -m live`.
 
 ## License
 
