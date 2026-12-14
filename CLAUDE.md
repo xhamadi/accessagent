@@ -69,6 +69,10 @@ docs/        PLAN.md, EVALUATION.md, architecture notes
 
 - Python 3.11+ (`requires-python = ">=3.11"`), `src/` layout, package `accessagent`
 - LangGraph, Playwright (Chromium), axe-core (via `axe-playwright-python`)
+- Browser launch always goes through one helper that reads `BROWSER_CHANNEL` from settings:
+  empty = bundled Chromium (Docker, CI, HF Spaces); `msedge` = installed Microsoft Edge
+  (current local dev setup on Windows, because the Chromium download failed on a slow connection).
+  Never hardcode a channel; code must work with both.
 - LLM: **Google Gemini API free tier by default**, behind a provider abstraction; Groq or local Ollama
   selectable with `LLM_PROVIDER` in `.env`
 - FastAPI + Uvicorn, simple clean web UI served by FastAPI (one container), Jinja2 for HTML
@@ -130,7 +134,7 @@ Do not add paid services or dependencies that require a paid account.
 ```powershell
 .\.venv\Scripts\Activate.ps1          # activate venv
 pip install -e ".[dev]"               # install package + dev tools
-python -m playwright install chromium # browser for Playwright
+python -m playwright install chromium # optional locally: BROWSER_CHANNEL=msedge uses installed Edge
 pytest                                # run tests
 ruff check . ; ruff format .          # lint + format
 ```

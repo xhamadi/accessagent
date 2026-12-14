@@ -24,8 +24,10 @@ Requires Python 3.11+.
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-python -m playwright install chromium
 copy .env.example .env   # then add your API key
+# Browser: BROWSER_CHANNEL=msedge uses the Edge already installed on Windows.
+# To use Playwright's bundled Chromium instead, set BROWSER_CHANNEL= and run:
+python -m playwright install chromium
 pytest
 ```
 

@@ -20,7 +20,8 @@ phase's definition of done is fully ticked. Architecture and rules: see [`CLAUDE
 - [x] `CLAUDE.md` and `docs/PLAN.md` written
 - [x] `pyproject.toml`, `.gitignore`, `.env.example`, `LICENSE`, `README.md` present
 - [x] `.venv` created, `pip install -e ".[dev]"` succeeds
-- [ ] Playwright Chromium installed (`python -m playwright install chromium`; download timed out on a slow connection, retry needed before Phase 1)
+- [x] Browser for Playwright: installed Microsoft Edge via `BROWSER_CHANNEL=msedge` (verified: Playwright + axe-core run in Edge 159)
+- [ ] Optional: bundled Chromium (`python -m playwright install chromium`; download timed out on a slow connection; Docker/CI install it themselves)
 - [x] `pytest` and `ruff check .` pass
 - [x] First git commit made
 - [ ] Docker Desktop installed (needed from Phase 6)
@@ -30,7 +31,8 @@ phase's definition of done is fully ticked. Architecture and rules: see [`CLAUDE
 ## Phase 1 - Crawler + axe-core audit (CLI, JSON output)
 
 **Tasks**
-- `config.py`: settings via `pydantic-settings` (limits, delays, `ALLOW_PRIVATE_TARGETS`).
+- `config.py`: settings via `pydantic-settings` (limits, delays, `ALLOW_PRIVATE_TARGETS`, `BROWSER_CHANNEL`, `HEADLESS`).
+- `browser.py`: single helper that launches Playwright with the configured channel (Edge locally, bundled Chromium in Docker/CI).
 - `crawler/url_safety.py`: SSRF guard (scheme check, DNS resolve, block private/loopback/link-local/reserved IPv4+IPv6, re-check after redirects).
 - `crawler/robots.py`: robots.txt fetch + check (stdlib `urllib.robotparser`), user agent `AccessAgent`.
 - `crawler/crawler.py`: async Playwright BFS crawler: same registrable domain only, URL normalisation (strip fragments, dedupe), max pages, crawl delay, per-page timeout, total scan timeout, skip non-HTML.
