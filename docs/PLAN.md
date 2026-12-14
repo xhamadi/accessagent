@@ -24,7 +24,7 @@ phase's definition of done is fully ticked. Architecture and rules: see [`CLAUDE
 - [ ] Optional: bundled Chromium (`python -m playwright install chromium`; download timed out on a slow connection; Docker/CI install it themselves)
 - [x] `pytest` and `ruff check .` pass
 - [x] First git commit made
-- [ ] Docker Desktop installed (needed from Phase 6)
+- [ ] Docker Desktop installed (needed from Phase 7)
 
 ---
 
@@ -133,7 +133,39 @@ phase's definition of done is fully ticked. Architecture and rules: see [`CLAUDE
 
 ---
 
-## Phase 6 - Docker, Hugging Face Spaces, CI, README
+## Phase 6 - Security hardening (before any public deployment)
+
+The deployed app scans arbitrary websites and sends their content to an LLM, so hostile pages are
+part of the threat model.
+
+**Tasks**
+- Prompt-injection defense: website content is always data, never instructions. Page text goes to
+  the LLM only inside clearly delimited, JSON-encoded data blocks; system prompts say to ignore
+  instructions inside them; model output is validated against a strict Pydantic schema (no free-form
+  actions, no tool use); fix code from the LLM is never executed outside our own sandboxed browser
+  session. Adversarial fixture pages ("ignore previous instructions...") with tests.
+- HTML escaping of all scanned content (selectors, snippets, descriptions, fix code, page titles,
+  URLs) in the HTML report and web UI: Jinja2 autoescape on, no `|safe` on scanned data, a strict
+  Content-Security-Policy; tests with `<script>` payloads.
+- Per-IP rate limiting on the API (scans per hour, concurrent scans), plus the existing
+  server-side page, time and LLM-call limits.
+- Dependency audit with `pip-audit`; fix or document every finding; run it in CI.
+- Independent security review by a fresh Claude Code session (no shared context) against
+  `docs/` and the code: SSRF, injection, XSS, DoS, secrets. Record findings and fixes.
+- `SECURITY.md`: supported versions, how to report a vulnerability, threat model summary,
+  known residual risks (e.g. DNS rebinding).
+
+**Definition of done**
+- [ ] Prompt-injection fixtures do not change agent behaviour or report content beyond the issue itself
+- [ ] XSS payloads in scanned pages are rendered inert in report and UI (tests)
+- [ ] Rate limiting tested
+- [ ] `pip-audit` clean or findings documented
+- [ ] Independent review done, findings fixed or documented
+- [ ] `SECURITY.md` published
+
+---
+
+## Phase 7 - Docker, Hugging Face Spaces, CI, README
 
 **Tasks**
 - `Dockerfile` (Playwright Python base image or slim + `playwright install --with-deps chromium`), non-root user, port 7860 for HF Spaces.
@@ -151,7 +183,7 @@ phase's definition of done is fully ticked. Architecture and rules: see [`CLAUDE
 
 ---
 
-## Phase 7 (optional) - GitHub pull requests with fixes
+## Phase 8 (optional) - GitHub pull requests with fixes
 
 **Tasks**
 - Given a GitHub repository of the scanned site, map verified fixes to source files (best effort, static sites first).
