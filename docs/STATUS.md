@@ -1,6 +1,42 @@
 # Status log
 
-## Summary of the unattended run (2026-12-15)
+## Summary of day 2 (2026-12-15, daytime)
+
+**Finished:** all four tasks.
+1. **Speed:** your 232 s one-page scan was almost entirely waiting for an overloaded
+   `gemini-3.8-flash` (503s and 504s after ~45 s), multiplied by retries. Browser work took ~5 s.
+   Now: no retry after slow failures, shorter timeout, a circuit breaker, background LLM calls and
+   one screenshot per page for all crops. The same overloaded case takes 50 s instead of 136 s.
+   9 pages with a 5 s LLM: 90 s -> 50 s. Every result now has `timings`
+   (`docs/PERFORMANCE.md`).
+2. **Full LLM benchmark** with `gemini-3.5-flash-lite` (3.8-flash was overloaded all morning):
+   AccessAgent found 43/50 seeded bugs (precision 98%, F1 0.92), axe-core alone 22/50. Vision:
+   13/14 vision bugs, no false positives. Per-minute 429s were waited out.
+3. **Link-fix prompt re-test** (Gemini, gallery page): the model now changes the visible text
+   ("click here" -> "learn how we grow them"), and the fix passes browser verification.
+   All 3 fixes on that page verified.
+4. **Real-site runner** `benchmark/real_sites.py` and 25 proposed sites in `benchmark/sites.txt`
+   (not run). LLM budget plan: day 1 a no-LLM run of all sites, then about 150 LLM calls per day
+   for about 3 days; the runner keeps a daily ledger and resumes. Real-site results are reported
+   in aggregate only (`docs/EVALUATION.md`).
+
+Tests: 216 passed (1 live test deselected), ruff clean. Commits: `3d11e1d`, `2027df6` and the
+final Task 2/3 commit.
+
+## Needs Hammad (updated 2026-12-15)
+
+- **`.env` lines to check** (I cannot read `.env`): add
+  `GEMINI_FALLBACK_VISION_MODEL=gemini-3.5-flash-lite`. If your `.env` still has the old
+  `LLM_TIMEOUT_SECONDS=90` or `LLM_MAX_RETRIES=3`, change them to 45 and 2 (or delete them).
+  These two settings made one page take 232 s.
+- **Confirm `benchmark/sites.txt`** (25 sites), then start the real-site plan:
+  `.\.venv\Scripts\python.exe benchmark\real_sites.py --no-llm --fix`.
+- **Optional:** repeat the seeded LLM benchmark with `gemini-3.8-flash` when it is not
+  overloaded, to compare models.
+- **Groq and Ollama providers** are unit-tested with fakes only, not live.
+- **Docker Desktop** is not installed; it is needed from Phase 7 (ask before installing).
+
+## Summary of the night run (2026-12-14/15)
 
 **Finished:** all four tasks.
 1. Plan: new Phase 6 "Security hardening" before deployment (Docker/HF is now Phase 7).
@@ -28,21 +64,6 @@ Tests: 207 passed (1 live test deselected), ruff clean. Five commits: `cb8e18d`,
 For the local test site: start `tests\fixtures\serve_site.py`, then run
 `accessagent scan http://127.0.0.1:8765/ --allow-localhost --fix`. To scan local pages from the
 web UI, use `accessagent serve --allow-localhost`.
-
-## Needs Hammad
-
-- **Full LLM benchmark run.** The Gemini free-tier quota ran out during the benchmark (HTTP 429
-  after 12 calls); the vision auditor covered only 2 of 8 pages. When the quota has reset, run
-  `.\.venv\Scripts\python.exe benchmark\evaluate.py` and update the LLM table in
-  `docs/EVALUATION.md`. Cached answers are reused, so it costs about 10-20 new calls.
-- **Real-website benchmark** (Phase 5): choose 20-30 sites for `benchmark/sites.txt` and run the
-  comparison together. A real-site runner is not written yet.
-- **The improved LLM link-fix prompt** (change the visible text, WCAG 2.5.3) has not been
-  re-tested against Gemini because of the quota.
-- **Groq and Ollama providers** are unit-tested with fakes only, not live.
-- **Docker Desktop** is not installed; it is needed from Phase 7 (ask before installing).
-- **Optional check:** open the web UI yourself (`accessagent serve`) and try a scan; I tested it
-  through the API, with automated audits and with tests, but not by clicking.
 
 ## Log
 
@@ -120,3 +141,20 @@ web UI, use `accessagent serve --allow-localhost`.
   (CSV for a manual false-positive check). Per-site files stay local and git-ignored.
 - LLM budget plan and reporting rule (aggregate only, no naming) in `docs/EVALUATION.md`.
 - Tests: aggregation has no URLs, failed sites are skipped, sites.txt is valid (7 evaluation tests).
+
+### Day 2, Task 2 - Full LLM benchmark
+- `gemini-3.8-flash` (default vision model) was overloaded: 503 within 2 s or 504 after ~45 s,
+  all morning. Tested image requests: `gemini-3.7-flash` daily quota used up,
+  `gemini-3.5-flash` 40 s for a text prompt, `gemini-3.5-flash-lite` and
+  `gemini-3.1-flash-lite` correct in ~2 s. Chose `gemini-3.5-flash-lite`; it is now the
+  `GEMINI_FALLBACK_VISION_MODEL` in `.env.example`. The benchmark ran with
+  `GEMINI_VISION_MODEL=gemini-3.5-flash-lite` for that process only, so one model answered everything.
+- Result: 43/50 bugs, precision 98%, F1 0.92 (axe-only 22/50, F1 0.61). 36 calls, 0 errors,
+  148 s. `docs/EVALUATION.md` updated (model recorded, last night's partial run explained).
+
+### Day 2, Task 3 - Link-fix prompt re-test
+- `accessagent scan http://127.0.0.1:8765/gallery.html --fix --no-keyboard -n 1` with
+  `gemini-3.5-flash-lite`: 3 fixes, 3 verified. The link fix changed the visible text
+  ("click here" -> "learn how we grow them"), as the improved prompt asks (WCAG 2.5.3).
+  Last night the old prompt kept "click here" and the fix failed verification.
+- Caveat: the verifier's vision re-check uses the same model that wrote the fix.

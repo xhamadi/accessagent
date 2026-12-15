@@ -1,6 +1,6 @@
 # Evaluation (first draft)
 
-Status: the seeded-site part is done; the real-website part is still to do (Phase 5, with Hammad).
+Status: the seeded-site part is done; the real-website runner is ready but not run yet (Phase 5, with Hammad).
 Raw results: `benchmark/results/seeded-no-llm.json`, `benchmark/results/seeded-llm.json`.
 
 ## Question
@@ -53,8 +53,17 @@ are real problems that were not seeded.
 
 Both configurations come from one scan, so they see exactly the same pages.
 
-Setup: axe-core 4.14.1 with WCAG 2.0/2.1/2.2 A+AA tags, Microsoft Edge (Playwright), and the vision
-model `gemini-3.8-flash` (free tier).
+Setup: axe-core 4.14.1 with WCAG 2.0/2.1/2.2 A+AA tags and Microsoft Edge (Playwright). The scan
+covers 9 pages: the 8 linked pages plus the map page embedded in an iframe.
+
+**Vision model:** the LLM results below come from **`gemini-3.5-flash-lite`** (Gemini API free
+tier). The default vision model, `gemini-3.8-flash`, was overloaded all morning on 2026-12-15
+(HTTP 503, or 504 after about 45 s), even for a 32 px test image. `gemini-3.7-flash` had no free
+daily quota left, and `gemini-3.5-flash` took 40 s for a short text prompt. `gemini-3.5-flash-lite`
+read a test image correctly in about 2 s. The run set `GEMINI_VISION_MODEL=gemini-3.5-flash-lite`
+for that process only, so every vision answer comes from one model. `gemini-3.5-flash-lite` is
+now the suggested `GEMINI_FALLBACK_VISION_MODEL` in `.env.example`. Results with
+`gemini-3.8-flash` may differ.
 
 Run it with one command:
 
@@ -77,19 +86,30 @@ Run it with one command:
 | axe-core only | 21/23 | 1/14 | 0/9 | 0/4 |
 | AccessAgent (axe + keyboard) | 21/23 | 1/14 | 9/9 | 0/4 |
 
-### With the vision LLM, run 2026-12-15 (partial: free-tier quota ran out)
+### With the vision LLM (`gemini-3.5-flash-lite`), run 2026-12-15
 
-The Gemini free-tier quota ran out after 12 calls (HTTP 429), so the vision auditor checked only
-the first 2 of 8 pages (`index.html`, `catalog.html`). The other pages got axe + keyboard only.
+All 9 pages were checked by the vision auditor: 36 LLM calls, 1 answer from the cache, no failed
+calls. Gemini's per-minute rate limit (HTTP 429) was hit several times; AccessAgent waited and
+retried as advised by the API. The scan took 148 s.
 
 | Tool | Issues reported | Matched a seeded bug | Precision | Bugs found | Recall | F1 |
 |------|----------------:|---------------------:|----------:|-----------:|-------:|---:|
 | axe-core only | 26 | 26 | 100% | 22/50 | 44% | 0.61 |
-| AccessAgent (axe + keyboard + vision LLM) | 44 | 43 | 98% | 35/50 | 70% | 0.82 |
+| AccessAgent (axe + keyboard + vision LLM) | 52 | 51 | 98% | 43/50 | 86% | 0.92 |
 
-On the 2 pages the vision auditor did check, it found all 4 vision-only bugs there: a file-name alt
-text, "click here", "read more", and a placeholder-only label. It reported nothing that did not
-match a seeded bug. A complete LLM run over all 8 pages is still to do.
+| Tool | axe bugs | vision bugs | keyboard bugs | manual bugs |
+|------|---:|---:|---:|---:|
+| axe-core only | 21/23 | 1/14 | 0/9 | 0/4 |
+| AccessAgent (axe + keyboard + vision LLM) | 21/23 | 13/14 | 9/9 | 0/4 |
+
+The vision auditor found 13 of the 14 vision bugs and reported nothing that did not match a seeded
+bug. It missed b15 (the heading "Section" that does not describe its content).
+
+An earlier LLM run on 2026-12-15 (night, `gemini-3.8-flash`) stopped after 12 calls and reached
+only 2 pages: AccessAgent then switched the vision auditor off at the first HTTP 429. In
+hindsight, that 429 was most likely the per-minute limit, not the daily quota. AccessAgent now
+waits out per-minute limits and stops only for a used-up daily quota (see `docs/PERFORMANCE.md`).
+That partial run found 35/50 (precision 98%, F1 0.82).
 
 ### What was missed
 
@@ -99,13 +119,26 @@ match a seeded bug. A complete LLM run over all 8 pages is still to do.
   - A `<video>` without captions (b50): axe needs a reachable media file to decide, and returns
     "needs review" instead of a violation.
 - **Manual-only bugs (4):** none found, as expected.
-- **Vision bugs on pages the LLM did not reach:** not tested in this run.
+- **Vision bugs (1 of 14):** b15, a heading "Section" whose text does not describe its content.
 
 ### The one false positive
 
 The keyboard agent reported "focus not visible" on the map `<iframe>` (events page). That page has
 no seeded bug there. Chromium draws no focus ring around a focused iframe, so this is arguably a
 real but unseeded issue. It is counted as a false positive anyway.
+
+## Fix agent spot check (LLM fixes)
+
+On 2026-12-15 the fixture page `tests/fixtures/site/gallery.html` was scanned with `--fix` and
+`gemini-3.5-flash-lite`: 3 fixes, all verified in the browser.
+- text over an image: rule-based backdrop CSS
+- alt text "image123.jpg" -> "An apple tree in an orchard"
+- link "click here" -> "learn how we grow them"
+
+With the earlier prompt, the model only added an `aria-label` and kept the visible text "click
+here", and the verifier marked that fix failed. The prompt now asks for a change of the visible
+text (WCAG 2.5.3, label in name). This is one page, and the vision re-check uses the same model
+that wrote the fix, so it is a spot check, not an evaluation of fix quality.
 
 ## Bugs in AccessAgent found by the benchmark
 
@@ -173,8 +206,9 @@ To reduce cost further, use `--max-pages 2`, or `--fix` only in the no-LLM run.
   of problems the agents were designed for, so recall on this site overstates recall on real
   websites. That is why the real-site comparison below is needed.
 - **Small sample:** 50 bugs on 8 pages. One bug changes recall by 2 percentage points.
-- **The LLM run is partial** (2 of 8 pages, free-tier quota). LLM results also vary between
-  models and runs; the response cache makes re-runs repeatable but does not remove that variance.
+- **One model, one run.** The LLM results come from `gemini-3.5-flash-lite`, because the default
+  vision model was overloaded. Results vary between models and runs; the response cache makes
+  re-runs repeatable but does not remove that variance.
 - **Matching is strict on criteria.** An issue on the right element with a different but
   defensible WCAG criterion counts as a false positive. Page-level matching is loose: any issue
   with the right criterion on that page counts.
@@ -184,7 +218,8 @@ To reduce cost further, use `--max-pages 2`, or `--fix` only in the no-LLM run.
 
 ## Still to do (with Hammad)
 
-- [ ] Full LLM run over all 8 pages once the daily Gemini quota has reset.
+- [x] Full LLM run over all pages (done 2026-12-15 with `gemini-3.5-flash-lite`).
+- [ ] Optional: repeat the LLM run with `gemini-3.8-flash` when it is not overloaded, to compare models.
 - [ ] Confirm the site list in `benchmark/sites.txt`, then run the real-site comparison
       (`benchmark/real_sites.py`, plan above). Report it in aggregate only.
 - [ ] Manual review of a sample of LLM-reported issues on real sites to estimate false positives.

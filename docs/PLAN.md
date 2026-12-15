@@ -130,7 +130,7 @@ phase's definition of done is fully ticked. Architecture and rules: see [`CLAUDE
 **Definition of done**
 - [x] Seeded site with >= 30 documented bugs, ground truth in JSON (50 bugs, 8 pages)
 - [x] Benchmark reproducible with one command (seeded site)
-- [x] Precision/recall/F1 reported for axe-only vs AccessAgent (seeded site; LLM run partial)
+- [x] Precision/recall/F1 reported for axe-only vs AccessAgent (seeded site; full LLM run with gemini-3.5-flash-lite)
 - [ ] Real-site comparison over 20-30 sites (with Hammad)
 - [ ] `docs/EVALUATION.md` written with honest limitations (first draft done; real sites missing)
 

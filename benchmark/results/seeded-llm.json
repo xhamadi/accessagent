@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-14T22:34:59.520938+00:00",
+  "created_at": "2026-12-15T10:37:40.848574+00:00",
   "mode": "llm",
   "pages_scanned": 9,
   "agents": [
@@ -9,15 +9,17 @@
   ],
   "llm_usage": {
     "provider": "gemini",
-    "vision_model": "gemini-3.8-flash",
-    "calls": 12,
-    "cache_hits": 3,
+    "vision_model": "gemini-3.5-flash-lite",
+    "calls": 36,
+    "cache_hits": 1,
     "max_calls": 60,
     "budget_exhausted": false,
-    "errors": 1,
-    "disabled_reason": "Gemini API error 429 RESOURCE_EXHAUSTED"
+    "errors": 0,
+    "wait_seconds": 110.0,
+    "backoff_seconds": 593.81,
+    "disabled_reason": null
   },
-  "duration_seconds": 278.6,
+  "duration_seconds": 147.72,
   "scores": [
     {
       "tool": "axe-core only",
@@ -27,6 +29,7 @@
       "bugs_total": 50,
       "precision": 1.0,
       "recall": 0.44,
+      "f1": 0.611,
       "found": [
         "b01",
         "b04",
@@ -87,17 +90,17 @@
         "keyboard": "0/9",
         "manual": "0/4"
       },
-      "unmatched": [],
-      "f1": 0.611
+      "unmatched": []
     },
     {
       "tool": "AccessAgent (axe + keyboard + vision LLM)",
-      "issues_reported": 44,
-      "issues_matched": 43,
-      "bugs_found": 35,
+      "issues_reported": 52,
+      "issues_matched": 51,
+      "bugs_found": 43,
       "bugs_total": 50,
-      "precision": 0.977,
-      "recall": 0.7,
+      "precision": 0.981,
+      "recall": 0.86,
+      "f1": 0.916,
       "found": [
         "b01",
         "b02",
@@ -112,14 +115,19 @@
         "b11",
         "b12",
         "b13",
+        "b14",
+        "b16",
         "b17",
         "b18",
         "b19",
         "b21",
+        "b22",
         "b23",
         "b24",
         "b25",
         "b27",
+        "b28",
+        "b29",
         "b30",
         "b31",
         "b32",
@@ -130,31 +138,26 @@
         "b38",
         "b39",
         "b40",
+        "b41",
+        "b42",
         "b43",
         "b46",
         "b47",
+        "b48",
         "b49"
       ],
       "missed": [
-        "b14",
         "b15",
-        "b16",
         "b20",
-        "b22",
         "b26",
-        "b28",
-        "b29",
         "b33",
-        "b41",
-        "b42",
         "b44",
         "b45",
-        "b48",
         "b50"
       ],
       "recall_by_expected": {
         "axe": "21/23",
-        "vision": "5/14",
+        "vision": "13/14",
         "keyboard": "9/9",
         "manual": "0/4"
       },
@@ -166,15 +169,14 @@
           "selector": "#main > iframe",
           "title": "Focus indicator is not visible"
         }
-      ],
-      "f1": 0.816
+      ]
     }
   ],
-  "table": "| Tool | Issues reported | Matched a seeded bug | Precision | Bugs found | Recall | F1 |\n|------|----------------:|---------------------:|----------:|-----------:|-------:|---:|\n| axe-core only | 26 | 26 | 100% | 22/50 | 44% | 0.61 |\n| AccessAgent (axe + keyboard + vision LLM) | 44 | 43 | 98% | 35/50 | 70% | 0.82 |\n\n| Tool | axe bugs | vision bugs | keyboard bugs | manual bugs |\n|------|---:|---:|---:|---:|\n| axe-core only | 21/23 | 1/14 | 0/9 | 0/4 |\n| AccessAgent (axe + keyboard + vision LLM) | 21/23 | 5/14 | 9/9 | 0/4 |",
+  "table": "| Tool | Issues reported | Matched a seeded bug | Precision | Bugs found | Recall | F1 |\n|------|----------------:|---------------------:|----------:|-----------:|-------:|---:|\n| axe-core only | 26 | 26 | 100% | 22/50 | 44% | 0.61 |\n| AccessAgent (axe + keyboard + vision LLM) | 52 | 51 | 98% | 43/50 | 86% | 0.92 |\n\n| Tool | axe bugs | vision bugs | keyboard bugs | manual bugs |\n|------|---:|---:|---:|---:|\n| axe-core only | 21/23 | 1/14 | 0/9 | 0/4 |\n| AccessAgent (axe + keyboard + vision LLM) | 21/23 | 13/14 | 9/9 | 0/4 |",
   "issues": [
     {
-      "id": "95fe870b1c81",
-      "page_url": "http://127.0.0.1:54319/",
+      "id": "df177ef82069",
+      "page_url": "http://127.0.0.1:58082/",
       "rule_id": "color-contrast",
       "wcag_criteria": [
         "1.4.3"
@@ -194,8 +196,8 @@
       "wcag_criterion": "1.4.3"
     },
     {
-      "id": "35e56f36aaec",
-      "page_url": "http://127.0.0.1:54319/",
+      "id": "18619b07b549",
+      "page_url": "http://127.0.0.1:58082/",
       "rule_id": "image-alt",
       "wcag_criteria": [
         "1.1.1"
@@ -215,8 +217,8 @@
       "wcag_criterion": "1.1.1"
     },
     {
-      "id": "f53c9b461b44",
-      "page_url": "http://127.0.0.1:54319/",
+      "id": "4f708cd8955e",
+      "page_url": "http://127.0.0.1:58082/",
       "rule_id": "link-name",
       "wcag_criteria": [
         "2.4.4",
@@ -237,50 +239,8 @@
       "wcag_criterion": "2.4.4"
     },
     {
-      "id": "6f1fd2e31c63",
-      "page_url": "http://127.0.0.1:54319/",
-      "rule_id": "vision-alt-text",
-      "wcag_criteria": [
-        "1.1.1"
-      ],
-      "wcag_level": "A",
-      "severity": "moderate",
-      "selector": "#main > img:nth-of-type(2)",
-      "html_snippet": "<img src=\"img/reading.svg\" width=\"480\" height=\"270\" alt=\"IMG_2041.jpg\" data-gt=\"b02\" data-accessagent-vision=\"e1\">",
-      "title": "Image text alternative is not meaningful",
-      "description": "The image alt text uses an uninformative file name instead of meaningful descriptive text or an empty attribute if decorative.",
-      "failure_summary": null,
-      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#non-text-content",
-      "source": "vision",
-      "confidence": 0.95,
-      "evidence_path": null,
-      "also_found_by": [],
-      "wcag_criterion": "1.1.1"
-    },
-    {
-      "id": "37499bca6d6d",
-      "page_url": "http://127.0.0.1:54319/",
-      "rule_id": "vision-link-purpose",
-      "wcag_criteria": [
-        "2.4.4"
-      ],
-      "wcag_level": "A",
-      "severity": "moderate",
-      "selector": "#main > p:nth-of-type(2) > a",
-      "html_snippet": "<a href=\"events.html\" data-gt=\"b03\" data-accessagent-vision=\"e12\">click here</a>",
-      "title": "Link text does not describe its purpose",
-      "description": "The link text 'click here' is non-descriptive and does not clearly convey its destination or purpose.",
-      "failure_summary": null,
-      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#link-purpose-in-context",
-      "source": "vision",
-      "confidence": 0.95,
-      "evidence_path": null,
-      "also_found_by": [],
-      "wcag_criterion": "2.4.4"
-    },
-    {
-      "id": "e44cd9d39ac2",
-      "page_url": "http://127.0.0.1:54319/",
+      "id": "c29ca814615b",
+      "page_url": "http://127.0.0.1:58082/",
       "rule_id": "keyboard-focus-not-visible",
       "wcag_criteria": [
         "2.4.7"
@@ -300,8 +260,8 @@
       "wcag_criterion": "2.4.7"
     },
     {
-      "id": "2bafe913c0de",
-      "page_url": "http://127.0.0.1:54319/index.html",
+      "id": "0d92beb5829d",
+      "page_url": "http://127.0.0.1:58082/index.html",
       "rule_id": "color-contrast",
       "wcag_criteria": [
         "1.4.3"
@@ -321,8 +281,8 @@
       "wcag_criterion": "1.4.3"
     },
     {
-      "id": "f4a71e8bb6b4",
-      "page_url": "http://127.0.0.1:54319/index.html",
+      "id": "7d7a3978aa9b",
+      "page_url": "http://127.0.0.1:58082/index.html",
       "rule_id": "image-alt",
       "wcag_criteria": [
         "1.1.1"
@@ -342,8 +302,8 @@
       "wcag_criterion": "1.1.1"
     },
     {
-      "id": "0af8bdd02502",
-      "page_url": "http://127.0.0.1:54319/index.html",
+      "id": "926e0e2dfca2",
+      "page_url": "http://127.0.0.1:58082/index.html",
       "rule_id": "link-name",
       "wcag_criteria": [
         "2.4.4",
@@ -364,50 +324,8 @@
       "wcag_criterion": "2.4.4"
     },
     {
-      "id": "bd125e7453f4",
-      "page_url": "http://127.0.0.1:54319/index.html",
-      "rule_id": "vision-alt-text",
-      "wcag_criteria": [
-        "1.1.1"
-      ],
-      "wcag_level": "A",
-      "severity": "moderate",
-      "selector": "#main > img:nth-of-type(2)",
-      "html_snippet": "<img src=\"img/reading.svg\" width=\"480\" height=\"270\" alt=\"IMG_2041.jpg\" data-gt=\"b02\" data-accessagent-vision=\"e1\">",
-      "title": "Image text alternative is not meaningful",
-      "description": "The image alt text uses an uninformative file name instead of meaningful descriptive text or an empty attribute if decorative.",
-      "failure_summary": null,
-      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#non-text-content",
-      "source": "vision",
-      "confidence": 0.95,
-      "evidence_path": null,
-      "also_found_by": [],
-      "wcag_criterion": "1.1.1"
-    },
-    {
-      "id": "1d31d4e90ffa",
-      "page_url": "http://127.0.0.1:54319/index.html",
-      "rule_id": "vision-link-purpose",
-      "wcag_criteria": [
-        "2.4.4"
-      ],
-      "wcag_level": "A",
-      "severity": "moderate",
-      "selector": "#main > p:nth-of-type(2) > a",
-      "html_snippet": "<a href=\"events.html\" data-gt=\"b03\" data-accessagent-vision=\"e12\">click here</a>",
-      "title": "Link text does not describe its purpose",
-      "description": "The link text 'click here' is non-descriptive and does not clearly convey its destination or purpose.",
-      "failure_summary": null,
-      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#link-purpose-in-context",
-      "source": "vision",
-      "confidence": 0.95,
-      "evidence_path": null,
-      "also_found_by": [],
-      "wcag_criterion": "2.4.4"
-    },
-    {
-      "id": "7014cbd6d00c",
-      "page_url": "http://127.0.0.1:54319/index.html",
+      "id": "cdd38794811b",
+      "page_url": "http://127.0.0.1:58082/index.html",
       "rule_id": "keyboard-focus-not-visible",
       "wcag_criteria": [
         "2.4.7"
@@ -427,8 +345,8 @@
       "wcag_criterion": "2.4.7"
     },
     {
-      "id": "4b8b1c8d7a58",
-      "page_url": "http://127.0.0.1:54319/catalog.html",
+      "id": "a9a6aa239ed6",
+      "page_url": "http://127.0.0.1:58082/catalog.html",
       "rule_id": "button-name",
       "wcag_criteria": [
         "4.1.2"
@@ -448,8 +366,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "b50e5a46722f",
-      "page_url": "http://127.0.0.1:54319/catalog.html",
+      "id": "308bf40c0fcf",
+      "page_url": "http://127.0.0.1:58082/catalog.html",
       "rule_id": "label",
       "wcag_criteria": [
         "4.1.2"
@@ -469,8 +387,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "910cc46bcee0",
-      "page_url": "http://127.0.0.1:54319/catalog.html",
+      "id": "f81564a15169",
+      "page_url": "http://127.0.0.1:58082/catalog.html",
       "rule_id": "select-name",
       "wcag_criteria": [
         "4.1.2"
@@ -490,8 +408,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "e1f62e7939c3",
-      "page_url": "http://127.0.0.1:54319/catalog.html",
+      "id": "687c0ea143b6",
+      "page_url": "http://127.0.0.1:58082/catalog.html",
       "rule_id": "td-headers-attr",
       "wcag_criteria": [
         "1.3.1"
@@ -511,50 +429,8 @@
       "wcag_criterion": "1.3.1"
     },
     {
-      "id": "3a675e66a54f",
-      "page_url": "http://127.0.0.1:54319/catalog.html",
-      "rule_id": "vision-link-purpose",
-      "wcag_criteria": [
-        "2.4.4"
-      ],
-      "wcag_level": "A",
-      "severity": "moderate",
-      "selector": "#main > p:nth-of-type(1) > a",
-      "html_snippet": "<a href=\"news.html\" data-gt=\"b12\" data-accessagent-vision=\"e11\">read more</a>",
-      "title": "Link text does not describe its purpose",
-      "description": "The link text 'read more' does not convey the destination or purpose of the link without additional context.",
-      "failure_summary": null,
-      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#link-purpose-in-context",
-      "source": "vision",
-      "confidence": 0.95,
-      "evidence_path": null,
-      "also_found_by": [],
-      "wcag_criterion": "2.4.4"
-    },
-    {
-      "id": "5e0951c82f7c",
-      "page_url": "http://127.0.0.1:54319/catalog.html",
-      "rule_id": "vision-form-label",
-      "wcag_criteria": [
-        "3.3.2"
-      ],
-      "wcag_level": "A",
-      "severity": "moderate",
-      "selector": "#main > form > input:nth-of-type(2)",
-      "html_snippet": "<input type=\"text\" name=\"author\" placeholder=\"Author\" data-gt=\"b08\" data-accessagent-vision=\"e13\">",
-      "title": "Form field label or instruction is missing or unclear",
-      "description": "The input field relies solely on placeholder text rather than a visible, persistent label.",
-      "failure_summary": null,
-      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#labels-or-instructions",
-      "source": "vision",
-      "confidence": 0.95,
-      "evidence_path": null,
-      "also_found_by": [],
-      "wcag_criterion": "3.3.2"
-    },
-    {
-      "id": "3c9902a61a46",
-      "page_url": "http://127.0.0.1:54319/catalog.html",
+      "id": "c68ecf8e5f43",
+      "page_url": "http://127.0.0.1:58082/catalog.html",
       "rule_id": "keyboard-positive-tabindex",
       "wcag_criteria": [
         "2.4.3"
@@ -574,8 +450,8 @@
       "wcag_criterion": "2.4.3"
     },
     {
-      "id": "26efcf8da388",
-      "page_url": "http://127.0.0.1:54319/events.html",
+      "id": "905e5d8bb719",
+      "page_url": "http://127.0.0.1:58082/events.html",
       "rule_id": "frame-title",
       "wcag_criteria": [
         "4.1.2"
@@ -595,8 +471,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "873718a38b63",
-      "page_url": "http://127.0.0.1:54319/events.html",
+      "id": "c788e72daf7b",
+      "page_url": "http://127.0.0.1:58082/events.html",
       "rule_id": "marquee",
       "wcag_criteria": [
         "2.2.2"
@@ -616,8 +492,8 @@
       "wcag_criterion": "2.2.2"
     },
     {
-      "id": "50cddfb193f1",
-      "page_url": "http://127.0.0.1:54319/events.html",
+      "id": "aec4d2441f69",
+      "page_url": "http://127.0.0.1:58082/events.html",
       "rule_id": "keyboard-focus-not-visible",
       "wcag_criteria": [
         "2.4.7"
@@ -637,8 +513,8 @@
       "wcag_criterion": "2.4.7"
     },
     {
-      "id": "4246fa5497e0",
-      "page_url": "http://127.0.0.1:54319/events.html",
+      "id": "4f01bfa9d850",
+      "page_url": "http://127.0.0.1:58082/events.html",
       "rule_id": "keyboard-unreachable",
       "wcag_criteria": [
         "2.1.1"
@@ -658,8 +534,8 @@
       "wcag_criterion": "2.1.1"
     },
     {
-      "id": "01d20ccb89f5",
-      "page_url": "http://127.0.0.1:54319/contact.html",
+      "id": "e77a1f40ba2c",
+      "page_url": "http://127.0.0.1:58082/contact.html",
       "rule_id": "aria-required-attr",
       "wcag_criteria": [
         "4.1.2"
@@ -679,8 +555,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "18aa21c332f7",
-      "page_url": "http://127.0.0.1:54319/contact.html",
+      "id": "24b01a9436c2",
+      "page_url": "http://127.0.0.1:58082/contact.html",
       "rule_id": "autocomplete-valid",
       "wcag_criteria": [
         "1.3.5"
@@ -700,8 +576,8 @@
       "wcag_criterion": "1.3.5"
     },
     {
-      "id": "5e7cd86bd1d6",
-      "page_url": "http://127.0.0.1:54319/contact.html",
+      "id": "9e288496bd0e",
+      "page_url": "http://127.0.0.1:58082/contact.html",
       "rule_id": "label-content-name-mismatch",
       "wcag_criteria": [
         "2.5.3"
@@ -721,8 +597,8 @@
       "wcag_criterion": "2.5.3"
     },
     {
-      "id": "04ba8582c7d6",
-      "page_url": "http://127.0.0.1:54319/contact.html",
+      "id": "88bf8d442f3e",
+      "page_url": "http://127.0.0.1:58082/contact.html",
       "rule_id": "target-size",
       "wcag_criteria": [
         "2.5.8"
@@ -742,8 +618,8 @@
       "wcag_criterion": "2.5.8"
     },
     {
-      "id": "018744a8d114",
-      "page_url": "http://127.0.0.1:54319/contact.html",
+      "id": "bca85554823b",
+      "page_url": "http://127.0.0.1:58082/contact.html",
       "rule_id": "target-size",
       "wcag_criteria": [
         "2.5.8"
@@ -763,8 +639,8 @@
       "wcag_criterion": "2.5.8"
     },
     {
-      "id": "392f6b7a4cd9",
-      "page_url": "http://127.0.0.1:54319/contact.html",
+      "id": "2cf12476f063",
+      "page_url": "http://127.0.0.1:58082/contact.html",
       "rule_id": "keyboard-unreachable",
       "wcag_criteria": [
         "2.1.1"
@@ -784,8 +660,8 @@
       "wcag_criterion": "2.1.1"
     },
     {
-      "id": "437650534c28",
-      "page_url": "http://127.0.0.1:54319/gallery.html",
+      "id": "4d5161b13173",
+      "page_url": "http://127.0.0.1:58082/gallery.html",
       "rule_id": "aria-hidden-focus",
       "wcag_criteria": [
         "4.1.2"
@@ -805,8 +681,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "9d7d1dd21cca",
-      "page_url": "http://127.0.0.1:54319/gallery.html",
+      "id": "951d218d6177",
+      "page_url": "http://127.0.0.1:58082/gallery.html",
       "rule_id": "input-image-alt",
       "wcag_criteria": [
         "1.1.1",
@@ -827,8 +703,8 @@
       "wcag_criterion": "1.1.1"
     },
     {
-      "id": "7821edef94be",
-      "page_url": "http://127.0.0.1:54319/gallery.html",
+      "id": "fc61831d43bf",
+      "page_url": "http://127.0.0.1:58082/gallery.html",
       "rule_id": "keyboard-focus-not-visible",
       "wcag_criteria": [
         "2.4.7"
@@ -836,7 +712,7 @@
       "wcag_level": "AA",
       "severity": "serious",
       "selector": "#main > a",
-      "html_snippet": "<a class=\"skip-top\" href=\"#main\" style=\"position:absolute; left:-9999px\" data-gt=\"b32\" data-accessagent-kb=\"k12\">Back to top</a>",
+      "html_snippet": "<a class=\"skip-top\" href=\"#main\" style=\"position:absolute; left:-9999px\" data-gt=\"b32\" data-accessagent-vision=\"e14\" data-accessagent-kb=\"k12\">Back to top</a>",
       "title": "Focus indicator is not visible",
       "description": "'Back to top' receives focus but stays outside the visible area, so users cannot see where focus is.",
       "failure_summary": null,
@@ -848,8 +724,8 @@
       "wcag_criterion": "2.4.7"
     },
     {
-      "id": "cac9baed8f6c",
-      "page_url": "http://127.0.0.1:54319/account.html",
+      "id": "7aa05a6979ab",
+      "page_url": "http://127.0.0.1:58082/account.html",
       "rule_id": "label",
       "wcag_criteria": [
         "4.1.2"
@@ -869,8 +745,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "e795c5f59bae",
-      "page_url": "http://127.0.0.1:54319/account.html",
+      "id": "850d604ff2a3",
+      "page_url": "http://127.0.0.1:58082/account.html",
       "rule_id": "meta-viewport",
       "wcag_criteria": [
         "1.4.4"
@@ -890,8 +766,8 @@
       "wcag_criterion": "1.4.4"
     },
     {
-      "id": "617bab0fdfb1",
-      "page_url": "http://127.0.0.1:54319/account.html",
+      "id": "23a933d5a14b",
+      "page_url": "http://127.0.0.1:58082/account.html",
       "rule_id": "keyboard-trap",
       "wcag_criteria": [
         "2.1.2"
@@ -899,7 +775,7 @@
       "wcag_level": "A",
       "severity": "critical",
       "selector": "#a-device",
-      "html_snippet": "<input id=\"a-device\" type=\"text\" name=\"device\" data-gt=\"b35\" data-accessagent-kb=\"k14\">",
+      "html_snippet": "<input id=\"a-device\" type=\"text\" name=\"device\" data-gt=\"b35\" data-accessagent-vision=\"e13\" data-accessagent-kb=\"k14\" style=\"\">",
       "title": "Keyboard trap",
       "description": "Focus cycles between 2 element(s) and cannot leave with Tab, Shift+Tab or Escape. Keyboard users are stuck here.",
       "failure_summary": null,
@@ -911,8 +787,8 @@
       "wcag_criterion": "2.1.2"
     },
     {
-      "id": "6afc1129f332",
-      "page_url": "http://127.0.0.1:54319/account.html",
+      "id": "f61356cecd1e",
+      "page_url": "http://127.0.0.1:58082/account.html",
       "rule_id": "keyboard-unreachable",
       "wcag_criteria": [
         "2.1.1"
@@ -920,7 +796,7 @@
       "wcag_level": "A",
       "severity": "serious",
       "selector": "#main > form > button:nth-of-type(1)",
-      "html_snippet": "<button type=\"button\" tabindex=\"-1\" data-gt=\"b38\" data-accessagent-kb=\"k13\">Forgot your PIN?</button>",
+      "html_snippet": "<button type=\"button\" tabindex=\"-1\" data-gt=\"b38\" data-accessagent-vision=\"e10\" data-accessagent-kb=\"k13\">Forgot your PIN?</button>",
       "title": "Interactive element cannot be reached by keyboard",
       "description": "'Forgot your PIN?' is visible and interactive but Tab never reaches it (tabindex=\"-1\" removes it from the Tab order).",
       "failure_summary": null,
@@ -932,8 +808,8 @@
       "wcag_criterion": "2.1.1"
     },
     {
-      "id": "43b34406dac0",
-      "page_url": "http://127.0.0.1:54319/account.html",
+      "id": "b4acbdd29b51",
+      "page_url": "http://127.0.0.1:58082/account.html",
       "rule_id": "keyboard-skip-link",
       "wcag_criteria": [
         "2.4.1"
@@ -941,7 +817,7 @@
       "wcag_level": "A",
       "severity": "moderate",
       "selector": "#main",
-      "html_snippet": "<main id=\"main\">\n    <h1 data-gt=\"b34\">Sign in to your account</h1>\n    <form action=\"account.html\" method=\"get\" class=\"",
+      "html_snippet": "<main id=\"main\">\n    <h1 data-gt=\"b34\" data-accessagent-vision=\"e15\">Sign in to your account</h1>\n    <form action=\"acco",
       "title": "No skip link to the main content",
       "description": "Keyboard users must press Tab 9 times before reaching the main content and there is no 'Skip to main content' link at the start of the page.",
       "failure_summary": null,
@@ -953,8 +829,8 @@
       "wcag_criterion": "2.4.1"
     },
     {
-      "id": "7cf867cc0e22",
-      "page_url": "http://127.0.0.1:54319/news.html",
+      "id": "adf8021c500d",
+      "page_url": "http://127.0.0.1:58082/news.html",
       "rule_id": "html-has-lang",
       "wcag_criteria": [
         "3.1.1"
@@ -974,8 +850,8 @@
       "wcag_criterion": "3.1.1"
     },
     {
-      "id": "44d60febecb6",
-      "page_url": "http://127.0.0.1:54319/news.html",
+      "id": "f61bddbfb11c",
+      "page_url": "http://127.0.0.1:58082/news.html",
       "rule_id": "listitem",
       "wcag_criteria": [
         "1.3.1"
@@ -995,8 +871,8 @@
       "wcag_criterion": "1.3.1"
     },
     {
-      "id": "ec5c46cda391",
-      "page_url": "http://127.0.0.1:54319/news.html",
+      "id": "705830047d35",
+      "page_url": "http://127.0.0.1:58082/news.html",
       "rule_id": "valid-lang",
       "wcag_criteria": [
         "3.1.2"
@@ -1016,8 +892,8 @@
       "wcag_criterion": "3.1.2"
     },
     {
-      "id": "8df347d7a506",
-      "page_url": "http://127.0.0.1:54319/help.html",
+      "id": "c8e59efc7ccc",
+      "page_url": "http://127.0.0.1:58082/help.html",
       "rule_id": "aria-roles",
       "wcag_criteria": [
         "4.1.2"
@@ -1037,8 +913,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "02a2ac6de1ff",
-      "page_url": "http://127.0.0.1:54319/help.html",
+      "id": "ce1b3c0c3b4d",
+      "page_url": "http://127.0.0.1:58082/help.html",
       "rule_id": "document-title",
       "wcag_criteria": [
         "2.4.2"
@@ -1058,8 +934,8 @@
       "wcag_criterion": "2.4.2"
     },
     {
-      "id": "0d0e0ae2f2b8",
-      "page_url": "http://127.0.0.1:54319/help.html",
+      "id": "f6fb19e09096",
+      "page_url": "http://127.0.0.1:58082/help.html",
       "rule_id": "keyboard-focus-not-visible",
       "wcag_criteria": [
         "2.4.7"
@@ -1067,7 +943,7 @@
       "wcag_level": "AA",
       "severity": "serious",
       "selector": "#main > button:nth-of-type(1)",
-      "html_snippet": "<button type=\"button\" class=\"faq-toggle\" aria-expanded=\"false\" data-gt=\"b47\" data-accessagent-kb=\"k12\">How do I renew a loan?</button>",
+      "html_snippet": "<button type=\"button\" class=\"faq-toggle\" aria-expanded=\"false\" data-gt=\"b47\" data-accessagent-vision=\"e11\" data-accessagent-kb=\"k12\">How do I renew a loan?</button>",
       "title": "Focus indicator is not visible",
       "description": "When 'How do I renew a loan?' receives keyboard focus nothing changes visually (no outline, border, shadow or color change).",
       "failure_summary": null,
@@ -1079,8 +955,8 @@
       "wcag_criterion": "2.4.7"
     },
     {
-      "id": "3ac02290c934",
-      "page_url": "http://127.0.0.1:54319/help.html",
+      "id": "9770ba73ee01",
+      "page_url": "http://127.0.0.1:58082/help.html",
       "rule_id": "keyboard-focus-not-visible",
       "wcag_criteria": [
         "2.4.7"
@@ -1088,7 +964,7 @@
       "wcag_level": "AA",
       "severity": "serious",
       "selector": "#main > button:nth-of-type(2)",
-      "html_snippet": "<button type=\"button\" class=\"faq-toggle\" aria-expanded=\"false\" data-gt=\"b47 b48\" data-accessagent-kb=\"k13\">Click</button>",
+      "html_snippet": "<button type=\"button\" class=\"faq-toggle\" aria-expanded=\"false\" data-gt=\"b47 b48\" data-accessagent-vision=\"e12\" data-accessagent-kb=\"k13\">Click</button>",
       "title": "Focus indicator is not visible",
       "description": "When 'Click' receives keyboard focus nothing changes visually (no outline, border, shadow or color change).",
       "failure_summary": null,
@@ -1098,6 +974,300 @@
       "evidence_path": null,
       "also_found_by": [],
       "wcag_criterion": "2.4.7"
+    },
+    {
+      "id": "327a95e4fd0c",
+      "page_url": "http://127.0.0.1:58082/",
+      "rule_id": "vision-alt-text",
+      "wcag_criteria": [
+        "1.1.1"
+      ],
+      "wcag_level": "A",
+      "severity": "moderate",
+      "selector": "#main > img:nth-of-type(2)",
+      "html_snippet": "<img src=\"img/reading.svg\" width=\"480\" height=\"270\" alt=\"IMG_2041.jpg\" data-gt=\"b02\" data-accessagent-vision=\"e1\">",
+      "title": "Image text alternative is not meaningful",
+      "description": "Image alt text uses a filename instead of describing the image content. Replace with descriptive alt text.",
+      "failure_summary": null,
+      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#non-text-content",
+      "source": "vision",
+      "confidence": 1.0,
+      "evidence_path": null,
+      "also_found_by": [],
+      "wcag_criterion": "1.1.1"
+    },
+    {
+      "id": "ccdd3cc37f2c",
+      "page_url": "http://127.0.0.1:58082/",
+      "rule_id": "vision-link-purpose",
+      "wcag_criteria": [
+        "2.4.4"
+      ],
+      "wcag_level": "A",
+      "severity": "serious",
+      "selector": "#main > p:nth-of-type(2) > a",
+      "html_snippet": "<a href=\"events.html\" data-gt=\"b03\" data-accessagent-vision=\"e12\">click here</a>",
+      "title": "Link text does not describe its purpose",
+      "description": "Link text is 'click here', which does not describe the link purpose or destination. Use descriptive link text.",
+      "failure_summary": null,
+      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#link-purpose-in-context",
+      "source": "vision",
+      "confidence": 1.0,
+      "evidence_path": null,
+      "also_found_by": [],
+      "wcag_criterion": "2.4.4"
+    },
+    {
+      "id": "523966c87eab",
+      "page_url": "http://127.0.0.1:58082/events.html",
+      "rule_id": "vision-text-contrast",
+      "wcag_criteria": [
+        "1.4.3"
+      ],
+      "wcag_level": "AA",
+      "severity": "serious",
+      "selector": "#main > div > p",
+      "html_snippet": "<p style=\"color:#f2e6b8; font-size:1.25rem; margin:0\" data-gt=\"b14\" data-accessagent-vision=\"e1\">Author talk with Anna Novak, Friday 18:00</p>",
+      "title": "Text over an image is hard to read",
+      "description": "Text color has insufficient contrast against the background image, making it hard to read. Increase contrast to at least 4.5:1.",
+      "failure_summary": null,
+      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#contrast-minimum",
+      "source": "vision",
+      "confidence": 0.95,
+      "evidence_path": null,
+      "also_found_by": [],
+      "wcag_criterion": "1.4.3"
+    },
+    {
+      "id": "bf06282dee3b",
+      "page_url": "http://127.0.0.1:58082/events.html",
+      "rule_id": "vision-heading",
+      "wcag_criteria": [
+        "1.3.1"
+      ],
+      "wcag_level": "A",
+      "severity": "moderate",
+      "selector": "#main > h4",
+      "html_snippet": "<h4 data-gt=\"b16\" data-accessagent-vision=\"e15\">Children's story time</h4>",
+      "title": "Heading is not descriptive or does not fit the outline",
+      "description": "Heading level skips from h2 directly to h4 without an intermediate h3.",
+      "failure_summary": null,
+      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#info-and-relationships",
+      "source": "vision",
+      "confidence": 0.95,
+      "evidence_path": null,
+      "also_found_by": [],
+      "wcag_criterion": "1.3.1"
+    },
+    {
+      "id": "d0bf7bc55914",
+      "page_url": "http://127.0.0.1:58082/contact.html",
+      "rule_id": "vision-form-label",
+      "wcag_criteria": [
+        "3.3.2"
+      ],
+      "wcag_level": "A",
+      "severity": "moderate",
+      "selector": "#c-phone",
+      "html_snippet": "<input id=\"c-phone\" type=\"text\" name=\"phone\" data-gt=\"b22\" data-accessagent-vision=\"e12\">",
+      "title": "Form field label or instruction is missing or unclear",
+      "description": "The form field has a vague label 'Field 1' instead of describing the expected input.",
+      "failure_summary": null,
+      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#labels-or-instructions",
+      "source": "vision",
+      "confidence": 0.9,
+      "evidence_path": null,
+      "also_found_by": [],
+      "wcag_criterion": "3.3.2"
+    },
+    {
+      "id": "0d66db164010",
+      "page_url": "http://127.0.0.1:58082/index.html",
+      "rule_id": "vision-alt-text",
+      "wcag_criteria": [
+        "1.1.1"
+      ],
+      "wcag_level": "A",
+      "severity": "moderate",
+      "selector": "#main > img:nth-of-type(2)",
+      "html_snippet": "<img src=\"img/reading.svg\" width=\"480\" height=\"270\" alt=\"IMG_2041.jpg\" data-gt=\"b02\" data-accessagent-vision=\"e1\">",
+      "title": "Image text alternative is not meaningful",
+      "description": "Image alt text uses a filename instead of describing the image. Provide descriptive alt text or make it empty if decorative.",
+      "failure_summary": null,
+      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#non-text-content",
+      "source": "vision",
+      "confidence": 1.0,
+      "evidence_path": null,
+      "also_found_by": [],
+      "wcag_criterion": "1.1.1"
+    },
+    {
+      "id": "82f825318768",
+      "page_url": "http://127.0.0.1:58082/index.html",
+      "rule_id": "vision-link-purpose",
+      "wcag_criteria": [
+        "2.4.4"
+      ],
+      "wcag_level": "A",
+      "severity": "serious",
+      "selector": "#main > p:nth-of-type(2) > a",
+      "html_snippet": "<a href=\"events.html\" data-gt=\"b03\" data-accessagent-vision=\"e12\">click here</a>",
+      "title": "Link text does not describe its purpose",
+      "description": "Link text uses generic 'click here' without describing the target. Use descriptive link text.",
+      "failure_summary": null,
+      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#link-purpose-in-context",
+      "source": "vision",
+      "confidence": 1.0,
+      "evidence_path": null,
+      "also_found_by": [],
+      "wcag_criterion": "2.4.4"
+    },
+    {
+      "id": "5ebd20afcf5a",
+      "page_url": "http://127.0.0.1:58082/catalog.html",
+      "rule_id": "vision-link-purpose",
+      "wcag_criteria": [
+        "2.4.4"
+      ],
+      "wcag_level": "A",
+      "severity": "moderate",
+      "selector": "#main > p:nth-of-type(1) > a",
+      "html_snippet": "<a href=\"news.html\" data-gt=\"b12\" data-accessagent-vision=\"e11\">read more</a>",
+      "title": "Link text does not describe its purpose",
+      "description": "Link uses ambiguous text 'read more' without sufficient accessible context to determine destination.",
+      "failure_summary": null,
+      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#link-purpose-in-context",
+      "source": "vision",
+      "confidence": 0.95,
+      "evidence_path": null,
+      "also_found_by": [],
+      "wcag_criterion": "2.4.4"
+    },
+    {
+      "id": "b097399a2451",
+      "page_url": "http://127.0.0.1:58082/catalog.html",
+      "rule_id": "vision-form-label",
+      "wcag_criteria": [
+        "3.3.2"
+      ],
+      "wcag_level": "A",
+      "severity": "moderate",
+      "selector": "#main > form > input:nth-of-type(2)",
+      "html_snippet": "<input type=\"text\" name=\"author\" placeholder=\"Author\" data-gt=\"b08\" data-accessagent-vision=\"e13\">",
+      "title": "Form field label or instruction is missing or unclear",
+      "description": "Form field relies solely on placeholder text 'Author' instead of a persistent visible label.",
+      "failure_summary": null,
+      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#labels-or-instructions",
+      "source": "vision",
+      "confidence": 0.9,
+      "evidence_path": null,
+      "also_found_by": [],
+      "wcag_criterion": "3.3.2"
+    },
+    {
+      "id": "cfe4653290bc",
+      "page_url": "http://127.0.0.1:58082/gallery.html",
+      "rule_id": "vision-alt-text",
+      "wcag_criteria": [
+        "1.1.1"
+      ],
+      "wcag_level": "A",
+      "severity": "moderate",
+      "selector": "#main > div > img:nth-of-type(1)",
+      "html_snippet": "<img src=\"img/garden.svg\" width=\"480\" height=\"270\" alt=\"image\" data-gt=\"b28\" data-accessagent-vision=\"e1\">",
+      "title": "Image text alternative is not meaningful",
+      "description": "Alternative text uses generic word 'image' instead of describing the garden photo.",
+      "failure_summary": null,
+      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#non-text-content",
+      "source": "vision",
+      "confidence": 0.95,
+      "evidence_path": null,
+      "also_found_by": [],
+      "wcag_criterion": "1.1.1"
+    },
+    {
+      "id": "8b4f83865c33",
+      "page_url": "http://127.0.0.1:58082/gallery.html",
+      "rule_id": "vision-alt-text",
+      "wcag_criteria": [
+        "1.1.1"
+      ],
+      "wcag_level": "A",
+      "severity": "moderate",
+      "selector": "#main > div > img:nth-of-type(2)",
+      "html_snippet": "<img src=\"img/hall.svg\" width=\"480\" height=\"270\" alt=\"DSC_0042\" data-gt=\"b29\" data-accessagent-vision=\"e2\">",
+      "title": "Image text alternative is not meaningful",
+      "description": "Alternative text is a file name 'DSC_0042' instead of describing the hall image.",
+      "failure_summary": null,
+      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#non-text-content",
+      "source": "vision",
+      "confidence": 0.95,
+      "evidence_path": null,
+      "also_found_by": [],
+      "wcag_criterion": "1.1.1"
+    },
+    {
+      "id": "f8df1ab18390",
+      "page_url": "http://127.0.0.1:58082/help.html",
+      "rule_id": "vision-button-label",
+      "wcag_criteria": [
+        "2.4.6"
+      ],
+      "wcag_level": "AA",
+      "severity": "moderate",
+      "selector": "#main > button:nth-of-type(2)",
+      "html_snippet": "<button type=\"button\" class=\"faq-toggle\" aria-expanded=\"false\" data-gt=\"b47 b48\" data-accessagent-vision=\"e12\">Click</button>",
+      "title": "Button label is unclear",
+      "description": "The button label 'Click' is vague and lacks context about its specific action; it should clearly describe what it expands or toggles.",
+      "failure_summary": null,
+      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#headings-and-labels",
+      "source": "vision",
+      "confidence": 0.9,
+      "evidence_path": null,
+      "also_found_by": [],
+      "wcag_criterion": "2.4.6"
+    },
+    {
+      "id": "6d208175eabe",
+      "page_url": "http://127.0.0.1:58082/news.html",
+      "rule_id": "vision-link-purpose",
+      "wcag_criteria": [
+        "2.4.4"
+      ],
+      "wcag_level": "A",
+      "severity": "moderate",
+      "selector": "#main > article:nth-of-type(1) > p:nth-of-type(1) > a",
+      "html_snippet": "<a href=\"help.html\" data-gt=\"b41\" data-accessagent-vision=\"e11\">here</a>",
+      "title": "Link text does not describe its purpose",
+      "description": "The link text 'here' is ambiguous out of context; provide descriptive link text.",
+      "failure_summary": null,
+      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#link-purpose-in-context",
+      "source": "vision",
+      "confidence": 1.0,
+      "evidence_path": null,
+      "also_found_by": [],
+      "wcag_criterion": "2.4.4"
+    },
+    {
+      "id": "0068fc74db85",
+      "page_url": "http://127.0.0.1:58082/news.html",
+      "rule_id": "vision-link-purpose",
+      "wcag_criteria": [
+        "2.4.4"
+      ],
+      "wcag_level": "A",
+      "severity": "moderate",
+      "selector": "#main > article:nth-of-type(2) > p > a",
+      "html_snippet": "<a href=\"events.html\" data-gt=\"b42\" data-accessagent-vision=\"e12\">More</a>",
+      "title": "Link text does not describe its purpose",
+      "description": "The link text 'More' is ambiguous out of context; provide descriptive link text.",
+      "failure_summary": null,
+      "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#link-purpose-in-context",
+      "source": "vision",
+      "confidence": 1.0,
+      "evidence_path": null,
+      "also_found_by": [],
+      "wcag_criterion": "2.4.4"
     }
   ]
 }
