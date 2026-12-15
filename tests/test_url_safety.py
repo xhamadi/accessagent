@@ -147,3 +147,78 @@ async def test_check_async(checker: UrlSafetyChecker) -> None:
     await checker.check_async("https://public.example/")
     with pytest.raises(UnsafeUrlError):
         await checker.check_async("http://10.0.0.1/")
+
+
+def no_dns(host: str) -> list[str]:
+    raise AssertionError(f"IP literal {host!r} must be checked without DNS")
+
+
+@pytest.mark.parametrize(
+    ("url", "address"),
+    [
+        ("http://2130706433/", "127.0.0.1"),  # decimal
+        ("http://0x7f000001/", "127.0.0.1"),  # hex
+        ("http://0177.0.0.1/", "127.0.0.1"),  # octal
+        ("http://0x7f.1/", "127.0.0.1"),  # short form with hex
+        ("http://127.1/", "127.0.0.1"),
+        ("http://0x0a.0xff.0xff.0x01/", "10.255.255.1"),
+        ("http://167772161/", "10.0.0.1"),
+        ("http://0251.0376.0251.0376/", "169.254.169.254"),  # octal metadata address
+        ("http://0xa9fea9fe/", "169.254.169.254"),
+        ("http://0/", "0.0.0.0"),  # noqa: S104 - a URL under test, not a bind address
+        ("http://10.0.0.1./", "10.0.0.1"),  # trailing dot
+    ],
+)
+def test_ipv4_number_tricks_are_decoded_like_a_browser(url: str, address: str) -> None:
+    checker = UrlSafetyChecker(resolver=no_dns)
+    with pytest.raises(UnsafeUrlError, match=address.replace(".", r"\.")):
+        checker.check(url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://[::ffff:7f00:1]/",  # IPv4-mapped, hex form
+        "http://[0:0:0:0:0:ffff:127.0.0.1]/",
+        "http://[::]/",  # unspecified
+        "http://[::127.0.0.1]/",  # IPv4-compatible (deprecated)
+        "http://[64:ff9b::a00:1]/",  # NAT64 -> 10.0.0.1
+        "http://[64:ff9b::a9fe:a9fe]/",  # NAT64 -> 169.254.169.254
+        "http://[2002:a00:1::]/",  # 6to4 -> 10.0.0.1
+        "http://[2001:0:4136:e378:8000:63bf:f5ff:fffe]/",  # Teredo, client 10.0.0.1
+        "http://[fec0::1]/",  # site-local (deprecated)
+        "http://[ff02::1]/",  # multicast
+        "http://[::1%25eth0]/",  # zone id
+    ],
+)
+def test_ipv6_forms_that_reach_internal_addresses_are_blocked(url: str) -> None:
+    with pytest.raises(UnsafeUrlError):
+        UrlSafetyChecker(resolver=no_dns).check(url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "ws://public.example/",
+        "wss://public.example/",
+        "gopher://public.example/",
+        "dict://public.example:11211/",
+        "ldap://public.example/",
+        "chrome://settings/",
+        "view-source:http://public.example/",
+        "blob:http://public.example/uuid",
+        "about:blank",
+        "FILE:///C:/Windows/win.ini",
+        "file://server/share/x",
+        " http://10.0.0.1/",  # leading space must not hide the host
+    ],
+)
+def test_other_schemes_are_blocked(checker: UrlSafetyChecker, url: str) -> None:
+    with pytest.raises(UnsafeUrlError):
+        checker.check(url)
+
+
+def test_public_ipv4_number_forms_are_allowed() -> None:
+    checker = UrlSafetyChecker(resolver=no_dns)
+    checker.check("http://1572395022/")  # 93.184.215.14 as one number
+    checker.check("http://[2606:2800:21f:cb07:6820:80da:af6b:8b2c]/")

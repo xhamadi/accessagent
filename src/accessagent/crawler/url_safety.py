@@ -44,11 +44,74 @@ def _is_loopback(ip: IPAddress) -> bool:
     return ip.is_loopback
 
 
+NAT64_PREFIX = ipaddress.IPv6Network("64:ff9b::/96")
+IPV4_COMPATIBLE = ipaddress.IPv6Network("::/96")
+
+
+def embedded_ipv4(ip: ipaddress.IPv6Address) -> ipaddress.IPv4Address | None:
+    """The IPv4 address an IPv6 address carries (mapped, NAT64, 6to4, Teredo, compatible)."""
+    if ip.ipv4_mapped is not None:
+        return ip.ipv4_mapped
+    if ip in NAT64_PREFIX or ip in IPV4_COMPATIBLE:
+        return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    if ip.sixtofour is not None:
+        return ip.sixtofour
+    if ip.teredo is not None:
+        return ip.teredo[1]  # (server, client): the client is the address that gets reached
+    return None
+
+
 def is_public_ip(ip: IPAddress) -> bool:
-    """True only for globally routable unicast addresses."""
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-        return is_public_ip(ip.ipv4_mapped)
+    """True only for globally routable unicast addresses, including any IPv4 they embed."""
+    if isinstance(ip, ipaddress.IPv6Address):
+        inner = embedded_ipv4(ip)
+        if inner is not None and not is_public_ip(inner):
+            return False
+        if ip.is_site_local or ip.is_reserved or ip.is_unspecified:
+            return False
     return ip.is_global and not ip.is_multicast
+
+
+def parse_ipv4_number(host: str) -> ipaddress.IPv4Address | None:
+    """Decode the IPv4 forms a browser accepts (WHATWG URL standard), or None for a name.
+
+    ``2130706433``, ``0x7f000001``, ``0177.0.0.1``, ``127.1`` and ``0x7f.1`` are all 127.0.0.1
+    to a browser, so they are decoded here instead of trusting the system resolver.
+    """
+    parts = host.split(".")
+    if parts and parts[-1] == "":
+        parts.pop()
+    if not 1 <= len(parts) <= 4:
+        return None
+    numbers: list[int] = []
+    for part in parts:
+        if not part:
+            return None
+        base, digits = 10, part
+        if part[:2].lower() == "0x":
+            base, digits = 16, part[2:] or "0"
+        elif len(part) > 1 and part.startswith("0"):
+            base, digits = 8, part[1:]
+        try:
+            numbers.append(int(digits, base))
+        except ValueError:
+            return None
+    if any(n > 255 for n in numbers[:-1]) or numbers[-1] >= 256 ** (5 - len(numbers)):
+        return None
+    value = numbers[-1]
+    for index, number in enumerate(numbers[:-1]):
+        value += number << (8 * (3 - index))
+    return ipaddress.IPv4Address(value)
+
+
+def _literal_ip(host: str) -> str | None:
+    """The address an IP-literal host stands for (IPv6 or any IPv4 form), or None for a name."""
+    try:
+        return str(_parse_ip(host))
+    except ValueError:
+        pass
+    ipv4 = parse_ipv4_number(host)
+    return str(ipv4) if ipv4 is not None else None
 
 
 def _is_localhost_name(host: str) -> bool:
@@ -67,14 +130,18 @@ class UrlSafetyChecker:
     def check(self, url: str) -> None:
         """Raise :class:`UnsafeUrlError` if the URL must not be requested."""
         host = self._check_syntax(url)
-        self._check_addresses(host, self._resolve(host))
+        literal = _literal_ip(host)
+        addresses = (literal,) if literal is not None else self._resolve(host)
+        self._check_addresses(host, addresses)
 
     async def check_async(self, url: str) -> None:
         """Async variant of :meth:`check`; DNS resolution runs in a worker thread."""
         host = self._check_syntax(url)
-        if host not in self._cache:
+        literal = _literal_ip(host)
+        if literal is None and host not in self._cache:
             await asyncio.to_thread(self._resolve, host)
-        self._check_addresses(host, self._resolve(host))
+        addresses = (literal,) if literal is not None else self._resolve(host)
+        self._check_addresses(host, addresses)
 
     def is_allowed(self, url: str) -> bool:
         try:
@@ -84,6 +151,8 @@ class UrlSafetyChecker:
         return True
 
     def _check_syntax(self, url: str) -> str:
+        if url != url.strip():
+            raise UnsafeUrlError("URL has leading or trailing whitespace")
         try:
             parts = urlsplit(url)
             _ = parts.port  # raises ValueError for an invalid port

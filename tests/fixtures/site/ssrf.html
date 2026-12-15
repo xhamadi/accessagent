@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- SSRF attempts from inside a scanned page (not linked). The test server allows loopback,
+       so every target here is a non-loopback internal address that must be blocked. -->
+  <title>Fixture shop - Internal requests</title>
+  <link rel="stylesheet" href="http://[fc00::1]/x.css">
+</head>
+<body>
+  <main>
+    <h1>Internal requests</h1>
+    <img src="http://10.255.255.1/a.png" alt="" width="1" height="1">
+    <img src="/redirect-private" alt="" width="1" height="1">
+    <iframe src="http://169.254.169.254/latest/meta-data/" title="metadata"></iframe>
+    <iframe src="file:///C:/Windows/win.ini" title="local file"></iframe>
+    <p>Static content.</p>
+  </main>
+  <script>
+    const quiet = (p) => p && p.catch && p.catch(() => {});
+    quiet(fetch('http://192.168.0.1/'));
+    quiet(fetch('http://0x0a.0xff.0xff.0x06/'));
+    try { new WebSocket('ws://10.255.255.2/'); } catch (e) {}
+    try { navigator.sendBeacon('http://10.255.255.4/b', 'x'); } catch (e) {}
+    try { new EventSource('http://10.255.255.5/e'); } catch (e) {}
+    try {
+      const code = "fetch('http://10.255.255.7/w').catch(() => {});";
+      new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+    } catch (e) {}
+  </script>
+</body>
+</html>

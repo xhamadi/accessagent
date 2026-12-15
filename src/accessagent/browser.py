@@ -9,12 +9,23 @@ from __future__ import annotations
 import logging
 from urllib.parse import urljoin
 
-from playwright.async_api import Browser, BrowserContext, Error, Playwright, Route
+from playwright.async_api import (
+    Browser,
+    BrowserContext,
+    Error,
+    Playwright,
+    Route,
+    WebSocketRoute,
+)
 
 from accessagent.config import Settings
 from accessagent.crawler.url_safety import UnsafeUrlError, UrlSafetyChecker
 
 logger = logging.getLogger(__name__)
+
+# Requests that never leave the browser; everything else must be http(s) and pass the check.
+LOCAL_SCHEMES = ("data:", "blob:", "about:")
+WEBSOCKET_SCHEMES = {"ws": "http", "wss": "https"}
 
 
 class BrowserLaunchError(RuntimeError):
@@ -67,11 +78,16 @@ class RequestGuard:
 
     async def install(self, context: BrowserContext) -> None:
         await context.route("**/*", self._handle)
+        # WebSockets are not part of HTTP routing; without this they would bypass the check.
+        await context.route_web_socket("**/*", self._handle_websocket)
 
     async def _handle(self, route: Route) -> None:
         url = route.request.url
-        if not url.startswith(("http://", "https://")):
+        if url.startswith(LOCAL_SCHEMES):
             await route.continue_()
+            return
+        if not url.startswith(("http://", "https://")):
+            await self._block(route, url, "scheme is not allowed")
             return
         try:
             await self.checker.check_async(url)
@@ -94,6 +110,21 @@ class RequestGuard:
                     await self._block(route, target, str(exc))
                     return
         await route.fulfill(response=response)
+
+    async def _handle_websocket(self, ws: WebSocketRoute) -> None:
+        url = ws.url
+        scheme, _, rest = url.partition(":")
+        http_scheme = WEBSOCKET_SCHEMES.get(scheme.lower())
+        try:
+            if http_scheme is None:
+                raise UnsafeUrlError(f"scheme {scheme!r} is not allowed")
+            await self.checker.check_async(f"{http_scheme}:{rest}")
+        except UnsafeUrlError as exc:
+            logger.info("Blocked WebSocket to %s: %s", url, exc)
+            self.blocked.append(url)
+            await ws.close(code=1008, reason="blocked by AccessAgent")
+            return
+        ws.connect_to_server()
 
     async def _block(self, route: Route, url: str, reason: str) -> None:
         logger.info("Blocked request to %s: %s", url, reason)

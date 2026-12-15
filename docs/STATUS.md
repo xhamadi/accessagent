@@ -215,3 +215,20 @@ web UI, use `accessagent serve --allow-localhost`.
 - Mutation check: with `innerHTML` in the UI, or with Jinja autoescape off, the test fails.
   No escaping bug was found; the existing controls held.
 - Tests: XSS tests pass, ruff clean (full suite runs after part 4).
+
+### Phase 6, part 4 - SSRF
+- **Fixed: WebSockets bypassed the browser request guard.** `RequestGuard` now also routes
+  WebSockets (`route_web_socket`) and closes blocked ones before they connect.
+- **Fixed: IPv6 literals that reach IPv4 internals were allowed**: NAT64 (`64:ff9b::a00:1`),
+  6to4 (`2002:a00:1::`), IPv4-compatible (`::127.0.0.1`) and site-local (`fec0::1`). Embedded
+  IPv4 addresses are now unwrapped and checked; reserved/unspecified IPv6 is refused.
+- IPv4 number tricks (`2130706433`, `0x7f.1`, `0177.0.0.1`, `127.1`) are now decoded like a
+  browser decodes them, without DNS. Before, they were refused only because the Windows resolver
+  failed on them; on Linux the resolver would have decoded them (and the result was then checked).
+- The guard blocks every non-http scheme except `data:`, `blob:`, `about:` (it used to let them
+  through to the browser), and URLs with surrounding whitespace are refused.
+- Tests: `test_url_safety.py` (+34 cases, written first; 23 failed before the fix) and
+  `test_ssrf_browser.py`: a page that requests internal addresses through img, iframe, CSS,
+  fetch (also with a hex IP), WebSocket, sendBeacon, EventSource, a Worker and a redirect; all
+  must appear in `blocked_requests`. A second test checks that no frame loads a `file:` URL.
+- Tests: 274 passed (2 live deselected), ruff clean.
