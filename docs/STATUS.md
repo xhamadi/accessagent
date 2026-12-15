@@ -232,3 +232,17 @@ web UI, use `accessagent serve --allow-localhost`.
   fetch (also with a hex IP), WebSocket, sendBeacon, EventSource, a Worker and a redirect; all
   must appear in `blocked_requests`. A second test checks that no frame loads a `file:` URL.
 - Tests: 274 passed (2 live deselected), ruff clean.
+
+### Phase 6, part 5 - Scanner browser sandbox
+- Per-scan caps in `RequestGuard` (new settings in `.env.example`): `MAX_REQUESTS_PER_SCAN=3000`,
+  `MAX_RESPONSE_MB=15`, `MAX_SCAN_MB=200`. Audio/video requests are skipped (large, not needed).
+- Downloads cancelled (`accept_downloads=False`, attachment responses aborted); popup windows
+  closed; permissions denied; JS heap per page capped (`BROWSER_JS_HEAP_MB=512`).
+- WebRTC: `--force-webrtc-ip-handling-policy=disable_non_proxied_udp`. Without it a page got UDP
+  ICE candidates (checked by temporarily removing the flag: the test failed).
+- Permission prompts were already denied by Playwright's default; `--deny-permission-prompts` is
+  a second layer (the test passes either way, noted honestly).
+- What the caps stopped appears in the scan notes ("Browser sandbox: 3 popup windows closed").
+- Not covered here: total memory of the browser process; that is a container limit (Phase 7).
+- Tests: `test_browser_sandbox.py` (hostile page `sandbox.html`, popups, permissions, WebRTC).
+  278 passed (2 live deselected), ruff clean.

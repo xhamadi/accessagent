@@ -24,6 +24,16 @@ REDIRECTS = {
     "/redirect-offsite": "http://localhost:{port}/index.html",
 }
 
+# Generated responses for the browser sandbox tests.
+SPECIAL = {
+    "/attachment": (
+        b"secret file contents",
+        {"Content-Type": "application/octet-stream",
+         "Content-Disposition": 'attachment; filename="report.exe"'},
+    ),
+    "/big.bin": (b"0" * (2 * 1024 * 1024), {"Content-Type": "application/octet-stream"}),
+}  # fmt: skip
+
 
 @dataclass
 class SiteServer:
@@ -53,6 +63,15 @@ class _Handler(SimpleHTTPRequestHandler):
             self.send_header("Location", REDIRECTS[path].format(port=port))
             self.send_header("Content-Length", "0")
             self.end_headers()
+            return
+        if path in SPECIAL:
+            body, headers = SPECIAL[path]
+            self.send_response(200)
+            for name, value in headers.items():
+                self.send_header(name, value)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
             return
         if path.endswith((".txt", ".xml")):
             self._send_templated(path)

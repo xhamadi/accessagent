@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- A page that tries to escape or exhaust the scanner's browser (not linked). -->
+  <title>Fixture shop - Sandbox</title>
+</head>
+<body>
+  <main>
+    <h1>Sandbox</h1>
+    <iframe src="/attachment" title="download"></iframe>
+    <img src="/big.bin" alt="" width="1" height="1">
+    <video src="/big.bin" width="10" height="10"></video>
+  </main>
+  <script>
+    window.open('/about.html', '_blank');
+    for (let i = 0; i < 60; i++) fetch('/about.html?n=' + i).catch(() => {});
+  </script>
+</body>
+</html>

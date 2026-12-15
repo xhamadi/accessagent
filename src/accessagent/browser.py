@@ -7,12 +7,14 @@ installed browser such as Edge) is always taken from settings.
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass, field
 from urllib.parse import urljoin
 
 from playwright.async_api import (
     Browser,
     BrowserContext,
     Error,
+    Page,
     Playwright,
     Route,
     WebSocketRoute,
@@ -26,6 +28,25 @@ logger = logging.getLogger(__name__)
 # Requests that never leave the browser; everything else must be http(s) and pass the check.
 LOCAL_SCHEMES = ("data:", "blob:", "about:")
 WEBSOCKET_SCHEMES = {"ws": "http", "wss": "https"}
+# Audio and video are not needed for the audit and can be very large.
+SKIPPED_RESOURCE_TYPES = {"media"}
+MB = 1024 * 1024
+
+
+def browser_args(settings: Settings) -> list[str]:
+    """Chromium switches that shrink what a hostile page can do."""
+    return [
+        # No WebRTC traffic outside a proxy, i.e. none: STUN/TURN could probe internal hosts.
+        "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+        "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+        # Permission prompts (camera, location, notifications...) are denied without asking.
+        "--deny-permission-prompts",
+        f"--js-flags=--max-old-space-size={settings.browser_js_heap_mb}",
+        "--disable-background-networking",
+        "--disable-sync",
+        "--no-first-run",
+        "--no-default-browser-check",
+    ]
 
 
 class BrowserLaunchError(RuntimeError):
@@ -36,7 +57,11 @@ async def launch_browser(playwright: Playwright, settings: Settings) -> Browser:
     """Launch Chromium-family browser using ``settings.browser_channel``."""
     channel = settings.browser_channel
     try:
-        return await playwright.chromium.launch(channel=channel, headless=settings.headless)
+        return await playwright.chromium.launch(
+            channel=channel,
+            headless=settings.headless,
+            args=browser_args(settings),
+        )
     except Error as exc:
         name = channel or "bundled Chromium"
         hint = (
@@ -60,7 +85,47 @@ async def new_context(browser: Browser, settings: Settings) -> BrowserContext:
         service_workers="block",
         # Lets us inject axe-core on pages with a strict Content-Security-Policy.
         bypass_csp=True,
+        # Downloads are cancelled; nothing from a scanned site is written to disk.
+        accept_downloads=False,
+        permissions=[],
     )
+
+
+@dataclass
+class GuardLimits:
+    """Per-scan caps on what the scanned pages may load."""
+
+    max_requests: int = 3000
+    max_response_bytes: int = 15 * MB
+    max_total_bytes: int = 200 * MB
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> GuardLimits:
+        return cls(
+            max_requests=settings.max_requests_per_scan,
+            max_response_bytes=int(settings.max_response_mb * MB),
+            max_total_bytes=int(settings.max_scan_mb * MB),
+        )
+
+
+@dataclass
+class GuardStats:
+    requests: int = 0
+    bytes: int = 0
+    skipped: dict[str, int] = field(default_factory=dict)
+
+    def skip(self, reason: str) -> None:
+        self.skipped[reason] = self.skipped.get(reason, 0) + 1
+
+
+SKIP_LABELS = {
+    "media": "audio/video requests skipped",
+    "download": "downloads cancelled",
+    "too_large": "responses over the size limit aborted",
+    "request_limit": "requests over the per-scan limit aborted",
+    "byte_limit": "requests over the per-scan download limit aborted",
+    "popup": "popup windows closed",
+}
 
 
 class RequestGuard:
@@ -68,18 +133,39 @@ class RequestGuard:
 
     Each http(s) request is fetched by Playwright with redirects disabled. If the response is
     a redirect, its target is checked before the browser is allowed to follow it; the browser's
-    follow-up request is routed through this guard again.
+    follow-up request is routed through this guard again. The guard also enforces the per-scan
+    limits (number of requests, response size, total download), cancels downloads and closes
+    popup windows.
     """
 
-    def __init__(self, checker: UrlSafetyChecker, timeout_ms: float) -> None:
+    def __init__(
+        self, checker: UrlSafetyChecker, timeout_ms: float, limits: GuardLimits | None = None
+    ) -> None:
         self.checker = checker
         self.timeout_ms = timeout_ms
+        self.limits = limits or GuardLimits()
         self.blocked: list[str] = []
+        self.stats = GuardStats()
 
     async def install(self, context: BrowserContext) -> None:
         await context.route("**/*", self._handle)
         # WebSockets are not part of HTTP routing; without this they would bypass the check.
         await context.route_web_socket("**/*", self._handle_websocket)
+        context.on("page", self._close_popup)
+
+    def notes(self) -> list[str]:
+        """Human-readable summary of what the limits stopped, for the scan result."""
+        return [
+            f"Browser sandbox: {count} {SKIP_LABELS.get(reason, reason)}."
+            for reason, count in sorted(self.stats.skipped.items())
+        ]
+
+    async def _close_popup(self, page: Page) -> None:
+        if await page.opener() is None:
+            return  # one of our own pages
+        logger.info("Closed popup window %s", page.url)
+        self.stats.skip("popup")
+        await page.close()
 
     async def _handle(self, route: Route) -> None:
         url = route.request.url
@@ -93,6 +179,20 @@ class RequestGuard:
             await self.checker.check_async(url)
         except UnsafeUrlError as exc:
             await self._block(route, url, str(exc))
+            return
+        stats, limits = self.stats, self.limits
+        if route.request.resource_type in SKIPPED_RESOURCE_TYPES:
+            stats.skip("media")
+            await route.abort("blockedbyclient")
+            return
+        stats.requests += 1
+        if stats.requests > limits.max_requests:
+            stats.skip("request_limit")
+            await route.abort("blockedbyclient")
+            return
+        if stats.bytes > limits.max_total_bytes:
+            stats.skip("byte_limit")
+            await route.abort("blockedbyclient")
             return
         try:
             response = await route.fetch(max_redirects=0, timeout=self.timeout_ms)
@@ -109,6 +209,19 @@ class RequestGuard:
                 except UnsafeUrlError as exc:
                     await self._block(route, target, str(exc))
                     return
+        if response.headers.get("content-disposition", "").lower().startswith("attachment"):
+            stats.skip("download")
+            await route.abort("blockedbyclient")
+            return
+        try:
+            size = len(await response.body())
+        except Error:
+            size = 0
+        stats.bytes += size
+        if size > limits.max_response_bytes:
+            stats.skip("too_large")
+            await route.abort("blockedbyclient")
+            return
         await route.fulfill(response=response)
 
     async def _handle_websocket(self, ws: WebSocketRoute) -> None:

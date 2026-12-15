@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     max_robots_crawl_delay_seconds: float = Field(default=10.0, ge=0, le=60)
     user_agent: str = "AccessAgent/0.1 (+https://github.com/<your-user>/accessagent)"
 
+    # Browser sandbox limits (per scan, enforced in the request guard)
+    max_requests_per_scan: int = Field(default=3000, ge=10, le=100_000)
+    max_response_mb: float = Field(default=15.0, gt=0, le=500)
+    max_scan_mb: float = Field(default=200.0, gt=0, le=5000)
+    browser_js_heap_mb: int = Field(default=512, ge=64, le=8192)
+
     # Security
     allow_localhost: bool = Field(
         default=False,

@@ -19,7 +19,7 @@ from playwright.async_api import Browser, BrowserContext, async_playwright
 from accessagent.agents.imaging import ImageShrinker
 from accessagent.agents.keyboard_agent import KeyboardAgent
 from accessagent.agents.vision_auditor import VisionAuditor
-from accessagent.browser import RequestGuard, launch_browser, new_context
+from accessagent.browser import GuardLimits, RequestGuard, launch_browser, new_context
 from accessagent.config import Settings
 from accessagent.crawler.url_safety import UrlSafetyChecker
 from accessagent.llm.base import LLMConfigError, LLMProvider
@@ -152,7 +152,11 @@ async def open_session(
         try:
             with timings.measure("browser_start"):
                 context = await new_context(browser, settings)
-                guard = RequestGuard(checker, timeout_ms=settings.page_timeout_seconds * 1000)
+                guard = RequestGuard(
+                    checker,
+                    timeout_ms=settings.page_timeout_seconds * 1000,
+                    limits=GuardLimits.from_settings(settings),
+                )
                 await guard.install(context)
                 agents.attach(context, screenshot_dir, screenshot_base)
             yield ScanSession(

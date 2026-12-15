@@ -168,6 +168,7 @@ async def report(state: ScanState, runtime: Runtime[ScanSession]) -> dict[str, A
         notes=[
             *(w for p in state.get("pages", []) for w in p.warnings),
             *state.get("notes", []),
+            *session.guard.notes(),
         ],
     )
     timings = session.timings.snapshot()
