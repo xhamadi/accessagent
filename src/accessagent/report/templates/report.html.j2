@@ -95,6 +95,12 @@
   </table>
   {% if r.duplicates_merged %}<p>{{ r.duplicates_merged }} duplicate reports from several agents were merged.</p>{% endif %}
   {% if r.llm and r.llm.disabled_reason %}<p>The vision AI was not used for the whole scan: {{ r.llm.disabled_reason }}</p>{% endif %}
+  {% if r.notes %}
+  <h3>Notes</h3>
+  <ul class="notes">
+    {% for note in r.notes %}<li>{{ note }}</li>{% endfor %}
+  </ul>
+  {% endif %}
 
   <h2>Pages</h2>
   <table>

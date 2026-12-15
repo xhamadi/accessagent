@@ -18,6 +18,7 @@ from playwright.async_api import Error
 
 from accessagent.agents.imaging import crop_regions, selector_boxes
 from accessagent.agents.rule_auditor import audit_page
+from accessagent.agents.untrusted import injection_note, scan_page_for_injection
 from accessagent.agents.vision_auditor import VisionPlan, VisionUnavailableError
 from accessagent.crawler.crawler import VisitedPage
 from accessagent.models import Issue, Page
@@ -70,6 +71,16 @@ async def process_page(
             record.screenshot_path = (path.relative_to(base) if base else path).as_posix()
         except (Error, TimeoutError, ValueError) as exc:
             logger.warning("Screenshot failed on %s: %s", page_url, short_error(exc))
+
+    if agents.client is not None:
+        try:
+            quote = await asyncio.wait_for(scan_page_for_injection(visit.page), step_timeout)
+        except (Error, TimeoutError) as exc:
+            logger.warning("Prompt-injection check failed on %s: %s", page_url, short_error(exc))
+        else:
+            if quote:
+                record.warnings.append(injection_note(page_url, quote))
+                logger.warning("Possible prompt injection on %s", page_url)
 
     pending: asyncio.Task[list[Issue]] | None = None
     if agents.vision is not None:

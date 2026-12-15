@@ -119,6 +119,11 @@ class Page(BaseModel):
     needs_review_count: int = 0
     load_time_ms: int | None = None
     error: str | None = None
+    warnings: list[str] = Field(
+        default_factory=list,
+        description="Things the reader should know about this page's results (e.g. text that "
+        "seems to address the AI).",
+    )
     agent_errors: list[str] = Field(
         default_factory=list, description="Non-fatal failures of individual agents on this page."
     )

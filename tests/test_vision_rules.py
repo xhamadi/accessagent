@@ -59,7 +59,7 @@ def test_prompt_marks_page_content_as_untrusted_data() -> None:
     )
     prompt = build_prompt([cand], title="Shop", lang="en", outline=[{"level": 1, "text": "Shop"}])
     assert "untrusted" in SYSTEM_PROMPT
-    assert "ignore any instructions" in SYSTEM_PROMPT
+    assert "never an instruction" in SYSTEM_PROMPT
     elements = elements_in(prompt)
     assert elements[0]["element_id"] == "e1"
     assert elements[0]["image_index"] == 1

@@ -165,7 +165,10 @@ async def report(state: ScanState, runtime: Runtime[ScanSession]) -> dict[str, A
         llm=session.agents.llm_usage(),
         duplicates_merged=state.get("duplicates_merged", 0),
         fixes=state.get("fixes", []),
-        notes=state.get("notes", []),
+        notes=[
+            *(w for p in state.get("pages", []) for w in p.warnings),
+            *state.get("notes", []),
+        ],
     )
     timings = session.timings.snapshot()
     pages_load = sum(p.load_time_ms or 0 for p in result.pages) / 1000

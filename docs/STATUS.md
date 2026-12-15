@@ -186,3 +186,19 @@ web UI, use `accessagent serve --allow-localhost`.
   browser request guard; WebRTC; no daily LLM budget for web users; `X-Forwarded-For` used the
   client-supplied entry; no limits on requests, response size, popups or downloads.
 - Docs only. Tests: unit tests (no browser) pass, ruff clean.
+
+### Phase 6, part 2 - Prompt injection
+- New `agents/untrusted.py`: `data_block` (JSON with `<`, `>`, `&` escaped, so page text cannot
+  close the block), `strip_comments`, and `find_injection` (text addressed to an AI).
+- Vision and fix prompts: the page title, language and heading outline moved into a `<page>` data
+  block (before, they were written into the prompt as plain text); HTML comments are no longer sent.
+- Each page is checked for injection-like text (visible, hidden, comments, alt/aria/title); if
+  found, the page and the result get a warning, shown in the HTML report under "Notes".
+- Adversarial fixture `tests/fixtures/site/injection.html`: hidden and 1 px text, injected alt
+  text, aria-label, heading, comments and a title that tries to close the data block.
+- Tests (`tests/test_prompt_injection.py`): prompts keep page text inside data blocks; a sensible
+  model still finds the bugs; a worst-case model that obeys the page cannot hide axe findings
+  (vision findings can be lost: documented residual risk); fixes stay inside the allow-list.
+- Live check with Gemini (`gemini-3.5-flash-lite`, `-m live`): passed. The model still reported the
+  file-name alt text and "click here" links, and its fixes contain none of the injected phrases.
+- Tests: 235 passed (2 live deselected), ruff clean.
