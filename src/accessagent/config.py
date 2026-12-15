@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     gemini_text_model: str | None = None
     gemini_vision_model: str | None = None
+    gemini_fallback_vision_model: str | None = None
     groq_api_key: SecretStr | None = None
     groq_text_model: str | None = None
     groq_vision_model: str | None = None
@@ -62,8 +63,14 @@ class Settings(BaseSettings):
     ollama_vision_model: str | None = None
 
     llm_max_calls_per_scan: int = Field(default=60, ge=0, le=1000)
-    llm_max_retries: int = Field(default=3, ge=0, le=10)
-    llm_timeout_seconds: float = Field(default=90.0, gt=0, le=600)
+    llm_max_retries: int = Field(
+        default=2, ge=0, le=10, description="Retries after timeouts / 5xx (model overloaded)."
+    )
+    llm_rate_limit_retries: int = Field(
+        default=6, ge=0, le=30, description="Waits after 429 rate limits (per-minute quota)."
+    )
+    llm_timeout_seconds: float = Field(default=45.0, gt=0, le=600)
+    llm_concurrency: int = Field(default=2, ge=1, le=8, description="LLM calls at the same time.")
     llm_cache_enabled: bool = True
     llm_cache_dir: Path = Path(".cache/llm")
     llm_cache_ttl_days: float = Field(default=30.0, gt=0)
@@ -74,6 +81,12 @@ class Settings(BaseSettings):
     vision_image_max_px: int = Field(default=384, ge=64, le=1536)
     vision_jpeg_quality: float = Field(default=0.6, gt=0, le=1)
     vision_min_confidence: float = Field(default=0.6, ge=0, le=1)
+    vision_max_failed_batches: int = Field(
+        default=2,
+        ge=0,
+        le=100,
+        description="Stop vision after N failed batches in a row (0 = never).",
+    )
 
     # Keyboard agent
     keyboard_max_tab_presses: int = Field(default=250, ge=10, le=2000)
@@ -101,6 +114,7 @@ class Settings(BaseSettings):
         "browser_channel",
         "gemini_text_model",
         "gemini_vision_model",
+        "gemini_fallback_vision_model",
         "groq_text_model",
         "groq_vision_model",
         "ollama_text_model",

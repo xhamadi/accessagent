@@ -26,6 +26,7 @@ from accessagent.llm.base import LLMConfigError, LLMProvider
 from accessagent.llm.client import LLMClient
 from accessagent.llm.factory import create_client
 from accessagent.models import LLMUsage
+from accessagent.timing import Timings
 
 logger = logging.getLogger(__name__)
 
@@ -113,6 +114,7 @@ class ScanSession:
     screenshot_dir: Path | None = None
     screenshot_base: Path | None = None
     on_event: EventHandler | None = None
+    timings: Timings = field(default_factory=Timings)
 
     def emit(self, event: Event) -> None:
         """Send a progress event to the listener (CLI, web UI). Never raises."""
@@ -135,6 +137,7 @@ async def open_session(
     on_event: EventHandler | None = None,
 ) -> AsyncIterator[ScanSession]:
     """Launch the browser and agents for one scan and close everything afterwards."""
+    timings = Timings()
     agents = AgentSet.create(settings, llm_provider)
     async with (
         async_playwright() as playwright,
@@ -144,12 +147,14 @@ async def open_session(
             trust_env=False,
         ) as http,
     ):
-        browser = await launch_browser(playwright, settings)
+        with timings.measure("browser_start"):
+            browser = await launch_browser(playwright, settings)
         try:
-            context = await new_context(browser, settings)
-            guard = RequestGuard(checker, timeout_ms=settings.page_timeout_seconds * 1000)
-            await guard.install(context)
-            agents.attach(context, screenshot_dir, screenshot_base)
+            with timings.measure("browser_start"):
+                context = await new_context(browser, settings)
+                guard = RequestGuard(checker, timeout_ms=settings.page_timeout_seconds * 1000)
+                await guard.install(context)
+                agents.attach(context, screenshot_dir, screenshot_base)
             yield ScanSession(
                 settings=settings,
                 checker=checker,
@@ -162,6 +167,7 @@ async def open_session(
                 screenshot_dir=screenshot_dir,
                 screenshot_base=screenshot_base,
                 on_event=on_event,
+                timings=timings,
             )
             await agents.close()
         finally:

@@ -173,6 +173,22 @@ def serve(
     uvicorn.run(create_app(settings), host=host, port=port, log_level="warning")
 
 
+TIME_LABELS = {
+    "page_load": "page loads",
+    "axe": "axe",
+    "vision_llm": "vision LLM",
+    "keyboard": "keyboard",
+    "stage.fix": "fix",
+    "stage.verify": "verify",
+}
+
+
+def _time_line(timings: dict[str, float]) -> str:
+    """The main steps of ``ScanResult.timings`` in one line (LLM steps overlap browser work)."""
+    parts = [f"{label} {timings[key]:.0f}s" for key, label in TIME_LABELS.items() if key in timings]
+    return ", ".join(parts)
+
+
 def print_summary(result: ScanResult) -> None:
     """Print a short, readable overview of a scan."""
     ok_pages = [p for p in result.pages if p.error is None]
@@ -203,6 +219,10 @@ def print_summary(result: ScanResult) -> None:
         )
         console.print(f"Score:    {result.score:.0f}/100{after}")
     console.print(f"Agents:   {', '.join(result.agents) or '-'}")
+    if result.timings:
+        console.print(
+            f"Time:     {result.duration_seconds:.0f}s total   {_time_line(result.timings)}"
+        )
     if result.llm is not None:
         _print_llm_usage(result)
 

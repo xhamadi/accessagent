@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import pytest
+
 from accessagent.agents.imaging import Box
 from accessagent.agents.vision_auditor import (
     SYSTEM_PROMPT,
     Candidate,
     ElementVerdict,
+    PreparedBatch,
     VisionAuditor,
+    VisionBatchResult,
+    VisionPlan,
+    VisionUnavailableError,
     build_prompt,
     candidate_priority,
     select_candidates,
@@ -97,3 +103,43 @@ def test_unknown_criterion_falls_back_to_kind_default() -> None:
     issue = _auditor()._to_issue(verdict, _cand("link"), "https://x.test/")
     assert issue is not None
     assert issue.wcag_criteria == ["2.4.4"]
+
+
+def _plan(batches: int) -> VisionPlan:
+    from accessagent.llm.base import ImageInput, LLMRequest
+
+    plan = VisionPlan(page_url="https://a.test/", page_index=1)
+    for n in range(batches):
+        request = LLMRequest(prompt=f"p{n}", schema=VisionBatchResult, kind="vision")
+        image = ImageInput(data=b"x", mime_type="image/jpeg")
+        plan.batches.append(PreparedBatch([_cand()], [image], request))
+    return plan
+
+
+async def test_vision_stops_after_repeated_failed_batches() -> None:
+    """A model that keeps failing (e.g. 503 overloaded) must not slow down every page."""
+    from accessagent.llm.base import LLMTransientError
+    from fakes import FakeProvider
+    from test_llm import make_client
+
+    provider = FakeProvider(answers=[LLMTransientError("503")] * 10)
+    settings = Settings().model_copy(update={"vision_max_failed_batches": 2})
+    auditor = VisionAuditor(make_client(provider, max_retries=0), settings, None)  # type: ignore[arg-type]
+    first = await auditor.judge(_plan(1))
+    assert first.notes == ["vision: batch skipped (LLMTransientError)"]
+    with pytest.raises(VisionUnavailableError, match="2 times in a row"):
+        await auditor.judge(_plan(3))
+    assert len(provider.requests) == 2  # the third batch was never sent
+
+
+def test_timings_accumulate_per_step() -> None:
+    from accessagent.timing import Timings
+
+    timings = Timings()
+    timings.add("axe", 1.004)
+    timings.add("axe", 2.0)
+    with pytest.raises(ValueError), timings.measure("vision"):
+        raise ValueError
+    snapshot = timings.snapshot()
+    assert snapshot["axe"] == 3.0
+    assert list(snapshot) == ["axe", "vision"]

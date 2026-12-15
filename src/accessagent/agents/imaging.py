@@ -1,4 +1,8 @@
-"""Element crops for the vision model: screenshot a region, then downscale + JPEG-compress it."""
+"""Element crops for the vision model and evidence: screenshot, downscale, JPEG-compress.
+
+Many crops of one page are cut from a single full-page screenshot (one ``page.screenshot`` call
+instead of one per element); very tall pages fall back to one screenshot per element.
+"""
 
 from __future__ import annotations
 
@@ -6,12 +10,15 @@ import base64
 from dataclasses import dataclass
 
 from playwright.async_api import BrowserContext
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page as PlaywrightPage
 
 from accessagent.agents.js_assets import page_function
 
 MAX_CROP_W = 900
 MAX_CROP_H = 500
+# Taller pages are cropped element by element (a huge full-page PNG costs more than it saves).
+MAX_FULL_PAGE_PX = 12000
 
 
 @dataclass(frozen=True)
@@ -37,11 +44,32 @@ class ImageShrinker:
         self._context = context
         self._page: PlaywrightPage | None = None
         self._script = page_function("shrink_image.js", arg="args", is_async=True)
+        self._crop_script = page_function("crop_many.js", arg="args", is_async=True)
 
-    async def shrink(self, png: bytes, *, max_px: int, quality: float) -> bytes:
+    async def _helper(self) -> PlaywrightPage:
         if self._page is None:
             self._page = await self._context.new_page()
-        b64 = await self._page.evaluate(
+        return self._page
+
+    async def crop_many(
+        self, png: bytes, clips: list[Box], *, max_px: int, quality: float
+    ) -> list[bytes | None]:
+        """Cut ``clips`` (image pixels) out of ``png``; one JPEG (or None) per clip."""
+        page = await self._helper()
+        encoded = await page.evaluate(
+            self._crop_script,
+            {
+                "data": base64.b64encode(png).decode("ascii"),
+                "clips": [{"x": c.x, "y": c.y, "w": c.w, "h": c.h} for c in clips],
+                "maxPx": max_px,
+                "quality": quality,
+            },
+        )
+        return [base64.b64decode(item) if item else None for item in encoded]
+
+    async def shrink(self, png: bytes, *, max_px: int, quality: float) -> bytes:
+        page = await self._helper()
+        b64 = await page.evaluate(
             self._script,
             {"data": base64.b64encode(png).decode("ascii"), "maxPx": max_px, "quality": quality},
         )
@@ -51,27 +79,6 @@ class ImageShrinker:
         if self._page is not None:
             await self._page.close()
             self._page = None
-
-
-async def crop_selector(
-    page: PlaywrightPage,
-    selector: str,
-    shrinker: ImageShrinker,
-    *,
-    max_px: int,
-    quality: float,
-    margin: tuple[float, float] = (16, 12),
-) -> bytes | None:
-    """Small JPEG of the element matched by ``selector`` (None if not found or not visible)."""
-    if not selector or ">>>" in selector or selector.strip() in {"html", "body"}:
-        return None
-    box = await page.locator(selector).first.bounding_box(timeout=1000)
-    if not box or box["width"] < 1 or box["height"] < 1:
-        return None
-    scroll = await page.evaluate("() => [scrollX, scrollY]")
-    doc_box = Box(box["x"] + scroll[0], box["y"] + scroll[1], box["width"], box["height"])
-    png = await crop_element(page, doc_box, margin=margin)
-    return await shrinker.shrink(png, max_px=max_px, quality=quality)
 
 
 async def crop_element(page: PlaywrightPage, box: Box, *, margin: tuple[float, float]) -> bytes:
@@ -88,3 +95,55 @@ async def crop_element(page: PlaywrightPage, box: Box, *, margin: tuple[float, f
         caret="hide",
         scale="css",
     )
+
+
+_BOXES_JS = """(selectors) => selectors.map((sel) => {
+  if (!sel || sel.includes('>>>') || sel.trim() === 'html' || sel.trim() === 'body') return null;
+  let el = null;
+  try { el = document.querySelector(sel); } catch (e) { return null; }
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  if (r.width < 1 || r.height < 1) return null;
+  return [r.x + scrollX, r.y + scrollY, r.width, r.height];
+})"""
+
+
+async def selector_boxes(page: PlaywrightPage, selectors: list[str]) -> list[Box | None]:
+    """Document-coordinate boxes of the first element of each selector (one page call)."""
+    if not selectors:
+        return []
+    raw = await page.evaluate(_BOXES_JS, selectors)
+    return [Box(*item) if item else None for item in raw]
+
+
+async def crop_regions(
+    page: PlaywrightPage,
+    regions: list[tuple[Box, tuple[float, float]]],
+    shrinker: ImageShrinker,
+    *,
+    max_px: int,
+    quality: float,
+) -> list[bytes | None]:
+    """Small JPEGs of ``(box, margin)`` regions, in order (None where a crop failed)."""
+    if not regions:
+        return []
+    size = await page.evaluate(
+        "() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]"
+    )
+    clips = [box.expanded(m[0], m[1], float(size[0]), float(size[1])) for box, m in regions]
+    if size[1] <= MAX_FULL_PAGE_PX:
+        try:
+            png = await page.screenshot(
+                full_page=True, type="png", animations="disabled", caret="hide", scale="css"
+            )
+            return await shrinker.crop_many(png, clips, max_px=max_px, quality=quality)
+        except PlaywrightError:
+            pass  # fall back to one screenshot per element
+    results: list[bytes | None] = []
+    for clip in clips:
+        try:
+            png = await crop_element(page, clip, margin=(0, 0))
+            results.append(await shrinker.shrink(png, max_px=max_px, quality=quality))
+        except PlaywrightError:
+            results.append(None)
+    return results

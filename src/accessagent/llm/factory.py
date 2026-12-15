@@ -16,7 +16,11 @@ def create_provider(settings: Settings) -> LLMProvider:
 
         key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None
         return GeminiProvider(
-            key, settings.gemini_text_model, settings.gemini_vision_model, timeout
+            key,
+            settings.gemini_text_model,
+            settings.gemini_vision_model,
+            timeout,
+            fallback_vision_model=settings.gemini_fallback_vision_model,
         )
     if settings.llm_provider == "groq":
         from accessagent.llm.groq import GroqProvider
@@ -46,5 +50,8 @@ def create_client(settings: Settings, provider: LLMProvider | None = None) -> LL
         provider or create_provider(settings),
         max_calls=settings.llm_max_calls_per_scan,
         max_retries=settings.llm_max_retries,
+        rate_limit_retries=settings.llm_rate_limit_retries,
+        concurrency=settings.llm_concurrency,
+        retry_window_seconds=settings.llm_timeout_seconds * 0.75,
         cache=cache,
     )

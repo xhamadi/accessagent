@@ -9,6 +9,7 @@ as markup. Page content in the prompt is marked as untrusted data.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -24,7 +25,13 @@ from playwright.async_api import Page as PlaywrightPage
 from pydantic import BaseModel, Field, field_validator
 
 from accessagent.agents.fix_rules import rule_fix
-from accessagent.agents.imaging import Box, ImageShrinker, crop_element
+from accessagent.agents.imaging import (
+    Box,
+    ImageShrinker,
+    crop_element,
+    crop_regions,
+    selector_boxes,
+)
 from accessagent.agents.js_assets import page_function
 from accessagent.config import Settings
 from accessagent.llm.base import (
@@ -32,7 +39,7 @@ from accessagent.llm.base import (
     LLMBudgetExceededError,
     LLMConfigError,
     LLMError,
-    LLMRateLimitError,
+    LLMQuotaExhaustedError,
     LLMRequest,
 )
 from accessagent.llm.client import LLMClient
@@ -183,6 +190,14 @@ class FixRun:
     notes: list[str] = field(default_factory=list)
 
 
+@dataclass
+class PendingFixes:
+    """LLM fixes for one page, still being written in the background."""
+
+    task: asyncio.Task[list[Fix]]
+    asked: dict[str, Issue]
+
+
 class FixAgent:
     def __init__(
         self,
@@ -209,6 +224,9 @@ class FixAgent:
             by_page[issue.page_url].append(issue)
 
         shrinker = ImageShrinker(self.context)
+        in_flight: set[tuple[str, str, str]] = set()
+        waiting: dict[tuple[str, str, str], list[Issue]] = defaultdict(list)
+        tasks: list[PendingFixes] = []
         try:
             for index, (page_url, page_issues) in enumerate(by_page.items(), start=1):
                 self.emit(
@@ -219,12 +237,14 @@ class FixAgent:
                     key = template_key(issue)
                     if key in done:
                         run.fixes.append(_copy_fix(done[key], issue))
+                    elif key in in_flight:
+                        waiting[key].append(issue)  # same markup: reuse that fix when it arrives
                     else:
                         todo.append(issue)
                 if not todo:
                     continue
                 try:
-                    fixes = await self._fix_page(page_url, todo, shrinker, run)
+                    fixes, pending = await self._fix_page(page_url, todo, shrinker, run)
                 except PlaywrightError as exc:
                     run.notes.append(
                         f"fix: could not load {page_url} ({exc.message.splitlines()[0]})"
@@ -235,14 +255,36 @@ class FixAgent:
                     issue = next(i for i in todo if i.id == fix.issue_id)
                     done[template_key(issue)] = fix
                     run.fixes.append(fix)
-                run.not_fixed += len(todo) - len(fixes)
+                fixed = {fix.issue_id for fix in fixes}
+                rest = [i for i in todo if i.id not in fixed]
+                if pending is not None:
+                    tasks.append(pending)
+                    in_flight.update(template_key(i) for i in rest if i.id in pending.asked)
+                    rest = [i for i in rest if i.id not in pending.asked]
+                run.not_fixed += len(rest)
+            # LLM answers arrive in the background while the next pages are prepared.
+            for pending in tasks:
+                by_id = {fix.issue_id: fix for fix in await pending.task}
+                for issue in pending.asked.values():
+                    fix = by_id.get(issue.id)
+                    key = template_key(issue)
+                    if fix is None:
+                        run.not_fixed += 1 + len(waiting.pop(key, []))
+                        continue
+                    done[key] = fix
+                    run.fixes.append(fix)
+                    run.fixes.extend(_copy_fix(fix, other) for other in waiting.pop(key, []))
+            run.not_fixed += sum(len(v) for v in waiting.values())
         finally:
+            for pending in tasks:
+                pending.task.cancel()
             await shrinker.close()
         return run
 
     async def _fix_page(
         self, page_url: str, issues: list[Issue], shrinker: ImageShrinker, run: FixRun
-    ) -> list[Fix]:
+    ) -> tuple[list[Fix], PendingFixes | None]:
+        """Rule-based fixes now; LLM fixes as a background task (crops are taken now)."""
         page = await self.context.new_page()
         try:
             await page.goto(page_url, timeout=self.settings.page_timeout_seconds * 1000)
@@ -259,9 +301,14 @@ class FixAgent:
                     fixes.append(self._rule_based(issue, element, ruled))
                 elif element.get("found"):
                     needs_llm.append((issue, element))
-            if needs_llm:
-                fixes.extend(await self._llm_fixes(page, needs_llm, page_facts, shrinker, run))
-            return fixes
+            pending = None
+            if needs_llm and not self._llm_disabled and self.client is not None:
+                batches = await self._prepare_llm(page, needs_llm, page_facts, shrinker)
+                pending = PendingFixes(
+                    task=asyncio.create_task(self._ask_llm(batches, run)),
+                    asked={issue.id: issue for issue, _ in needs_llm},
+                )
+            return fixes, pending
         finally:
             await page.close()
 
@@ -285,17 +332,15 @@ class FixAgent:
             fix.verification_note = "Needs a script change; cannot be applied to the DOM."
         return fix
 
-    async def _llm_fixes(
+    async def _prepare_llm(
         self,
         page: PlaywrightPage,
         items: list[tuple[Issue, dict[str, Any]]],
         page_facts: dict[str, Any],
         shrinker: ImageShrinker,
-        run: FixRun,
-    ) -> list[Fix]:
-        if self._llm_disabled or self.client is None:
-            return []
-        fixes: list[Fix] = []
+    ) -> list[tuple[list[tuple[Issue, dict[str, Any]]], LLMRequest]]:
+        """Crop the elements (needs the page) and build one request per batch."""
+        prepared = []
         size = self.settings.vision_batch_size
         for start in range(0, len(items), size):
             batch = items[start : start + size]
@@ -307,14 +352,27 @@ class FixAgent:
                 system=SYSTEM_PROMPT,
                 images=tuple(images),
             )
+            prepared.append((batch, request))
+        return prepared
+
+    async def _ask_llm(
+        self, prepared: list[tuple[list[tuple[Issue, dict[str, Any]]], LLMRequest]], run: FixRun
+    ) -> list[Fix]:
+        """Send prepared batches to the LLM (no browser needed) and build fixes."""
+        fixes: list[Fix] = []
+        for batch, request in prepared:
+            if self._llm_disabled or self.client is None:
+                break
             try:
                 result = await self.client.generate_json(request, FixBatchResult)
             except LLMBudgetExceededError:
-                run.notes.append("fix: LLM call limit reached; remaining issues have no fix")
+                if not self._llm_disabled:
+                    run.notes.append("fix: LLM call limit reached; remaining issues have no fix")
                 self._llm_disabled = True
                 break
-            except (LLMConfigError, LLMRateLimitError) as exc:
-                run.notes.append(f"fix: LLM unavailable ({exc})")
+            except (LLMConfigError, LLMQuotaExhaustedError) as exc:
+                if not self._llm_disabled:
+                    run.notes.append(f"fix: LLM unavailable ({exc})")
                 self._llm_disabled = True
                 break
             except LLMError as exc:
@@ -333,26 +391,23 @@ class FixAgent:
     async def _crops(
         self, page: PlaywrightPage, batch: list[tuple[Issue, dict[str, Any]]], shrinker
     ) -> list[ImageInput]:
+        boxes = await selector_boxes(page, [issue.selector for issue, _ in batch])
+        # Missing elements get a tiny crop of the page corner, to keep image indexes aligned.
+        regions = [(box, (60.0, 24.0)) if box else (Box(0, 0, 8, 8), (0.0, 0.0)) for box in boxes]
+        try:
+            crops = await crop_regions(
+                page,
+                regions,
+                shrinker,
+                max_px=self.settings.vision_image_max_px,
+                quality=self.settings.vision_jpeg_quality,
+            )
+        except PlaywrightError as exc:
+            logger.debug("Fix crops failed: %s", exc.message)
+            crops = [None] * len(batch)
         images: list[ImageInput] = []
-        for issue, _element in batch:
-            data = b""
-            try:
-                box = await page.locator(issue.selector).first.bounding_box(timeout=2000)
-                if box:
-                    scroll = await page.evaluate("() => [scrollX, scrollY]")
-                    doc_box = Box(
-                        box["x"] + scroll[0], box["y"] + scroll[1], box["width"], box["height"]
-                    )
-                    png = await crop_element(page, doc_box, margin=(60, 24))
-                    data = await shrinker.shrink(
-                        png,
-                        max_px=self.settings.vision_image_max_px,
-                        quality=self.settings.vision_jpeg_quality,
-                    )
-            except PlaywrightError as exc:
-                logger.debug("Fix crop failed for %s: %s", issue.selector, exc.message)
+        for data in crops:
             if not data:
-                # keep image indexes aligned with a tiny white crop of the page corner
                 png = await crop_element(page, Box(0, 0, 8, 8), margin=(0, 0))
                 data = await shrinker.shrink(png, max_px=8, quality=0.5)
             images.append(ImageInput(data=data))

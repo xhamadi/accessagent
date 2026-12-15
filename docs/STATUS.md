@@ -94,3 +94,19 @@ web UI, use `accessagent serve --allow-localhost`.
   elements with positive tabindex looked unreachable; the walk now wraps around once.
 - `docs/EVALUATION.md` first draft: method, tables, misses, limitations.
 - Tests: 207 passed, ruff clean.
+
+### Day 2, Task 1 - Speed (2026-12-15)
+- Added per-step timings to every result (`timings`) and a "Time:" line to the CLI summary.
+- Cause of the 232 s one-page scan: the vision model (`gemini-3.8-flash`) was overloaded
+  (503, or 504 after ~45 s) and every failure was retried 3 times with a 90 s timeout. Browser
+  work for the page took ~5 s. Details and tables in `docs/PERFORMANCE.md`.
+- Fixes: no retry after slow failures, timeout 45 s, retries 2, circuit breaker after 2 failed
+  vision batches, optional `GEMINI_FALLBACK_VISION_MODEL`, vision and fix LLM calls in
+  background tasks (capped by `LLM_CONCURRENCY`), one full-page screenshot for all crops, 429
+  per-minute limits waited out (before: vision switched off), daily quota detected and stops the LLM.
+- Results: real Gemini example.com 136 s (old retry policy, same day) -> 50 s (worst case is now
+  one timeout); fixture site 9 pages with a simulated 5 s LLM 90 s -> 50 s, browser only
+  17.6 s -> 15.8 s, same findings and verified fixes.
+- One unexplained crash (browser "target closed") in 1 of 17 profiling runs, right after a run of
+  the old version; not reproduced in 15 further runs.
+- Tests: 213 passed, ruff clean.

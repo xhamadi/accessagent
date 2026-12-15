@@ -67,11 +67,16 @@ class LLMBudgetExceededError(LLMError):
 
 
 class LLMRateLimitError(LLMError):
-    """The provider rejected the call because of rate limits / quota (retried with backoff)."""
+    """Short-term rate limit (e.g. requests per minute). Retried after the advised delay."""
 
     def __init__(self, message: str, retry_after: float | None = None) -> None:
         super().__init__(message)
         self.retry_after = retry_after
+
+
+class LLMQuotaExhaustedError(LLMError):
+    """The provider's daily (or other long-term) quota is used up. Not retried: waiting minutes
+    does not help, so the LLM is switched off for the rest of the scan."""
 
 
 class LLMTransientError(LLMError):

@@ -225,7 +225,7 @@ async def test_scan_disables_vision_after_config_error_mid_scan(site_server: Sit
     assert result.llm is not None
     assert result.llm.disabled_reason == "API key rejected"
     assert len(provider.requests) == 1  # not retried on the next page
-    assert any("vision: disabled" in e for e in result.pages[0].agent_errors)
+    assert any("vision: stopped" in e for e in result.pages[0].agent_errors)
 
 
 async def test_keyboard_starts_at_top_even_if_page_moved_focus(

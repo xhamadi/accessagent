@@ -139,6 +139,8 @@ class LLMUsage(BaseModel):
     max_calls: int = 0
     budget_exhausted: bool = False
     errors: int = 0
+    wait_seconds: float = Field(default=0.0, description="Time spent waiting for LLM answers.")
+    backoff_seconds: float = Field(default=0.0, description="Time spent sleeping before retries.")
     disabled_reason: str | None = Field(
         default=None, description="Why the vision auditor stopped early (configuration, quota)."
     )
@@ -177,6 +179,9 @@ class ScanResult(BaseModel):
     score: float | None = Field(default=None, description="0-100, see docs/SCORING.md.")
     score_after_fixes: float | None = Field(
         default=None, description="Score if every verified fix were applied."
+    )
+    timings: dict[str, float] = Field(
+        default_factory=dict, description="Seconds per step (profiling), summed over pages."
     )
 
     def fix_counts(self) -> dict[str, int]:

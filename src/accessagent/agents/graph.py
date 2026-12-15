@@ -14,6 +14,8 @@ agents. ``fix`` writes a fix per issue, ``verify`` re-tests each fix in the brow
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import time
 from contextlib import aclosing
 from datetime import UTC, datetime
@@ -32,6 +34,8 @@ from accessagent.models import Fix, Issue, Page, ScanResult, SkippedUrl
 from accessagent.report.dedup import merge_duplicates
 from accessagent.report.scoring import score_after_fixes, site_score
 from accessagent.session import ScanSession
+
+logger = logging.getLogger(__name__)
 
 
 class ScanState(TypedDict, total=False):
@@ -66,19 +70,47 @@ async def crawl_audit(state: ScanState, runtime: Runtime[ScanSession]) -> dict[s
         deadline=state["deadline"],
     )
     issues: list[Issue] = []
-    async with aclosing(crawler.crawl(state["start_url"])) as visits:
-        async for visit in visits:
-            issues.extend(
-                await process_page(
-                    visit, session, index=len(crawler.pages), shot_dir=state.get("shot_dir")
-                )
-            )
+    pending: list[asyncio.Task[list[Issue]]] = []
+    with session.timings.measure("stage.crawl_audit"):
+        try:
+            async with aclosing(crawler.crawl(state["start_url"])) as visits:
+                async for visit in visits:
+                    audit = await process_page(
+                        visit, session, index=len(crawler.pages), shot_dir=state.get("shot_dir")
+                    )
+                    issues.extend(audit.issues)
+                    if audit.pending_vision is not None:
+                        pending.append(audit.pending_vision)
+            with session.timings.measure("vision_wait_after_crawl"):
+                issues.extend(await _collect_vision(pending, state["deadline"]))
+        finally:
+            for task in pending:
+                task.cancel()
     return {
         "pages": crawler.pages,
         "issues": issues,
         "skipped": crawler.skipped,
         "stop_reason": crawler.stop_reason,
     }
+
+
+async def _collect_vision(tasks: list[asyncio.Task[list[Issue]]], deadline: float) -> list[Issue]:
+    """Wait for background vision results, at most until the scan deadline."""
+    if not tasks:
+        return []
+    remaining = max(1.0, deadline - time.monotonic())
+    done, not_done = await asyncio.wait(tasks, timeout=remaining)
+    for task in not_done:
+        task.cancel()
+    if not_done:
+        logger.warning("Scan time limit: %d pages without vision results", len(not_done))
+    issues: list[Issue] = []
+    for task in done:
+        if not task.cancelled() and task.exception() is None:
+            issues.extend(task.result())
+        elif not task.cancelled():
+            logger.warning("Vision task failed: %s", task.exception())
+    return issues
 
 
 async def merge(state: ScanState, runtime: Runtime[ScanSession]) -> dict[str, Any]:
@@ -91,7 +123,8 @@ async def fix(state: ScanState, runtime: Runtime[ScanSession]) -> dict[str, Any]
     session = runtime.context
     session.emit({"type": "stage", "stage": "fix"})
     agent = FixAgent(session.settings, session.context, session.agents.client, emit=session.emit)
-    run = await agent.run(state.get("issues", []))
+    with session.timings.measure("stage.fix"):
+        run = await agent.run(state.get("issues", []))
     session.emit({"type": "fixes_proposed", "count": len(run.fixes), "not_fixed": run.not_fixed})
     return {"fixes": run.fixes, "notes": [*state.get("notes", []), *run.notes]}
 
@@ -107,7 +140,8 @@ async def verify(state: ScanState, runtime: Runtime[ScanSession]) -> dict[str, A
         vision=session.agents.vision,
         emit=session.emit,
     )
-    await verifier.verify(fixes, state.get("issues", []))
+    with session.timings.measure("stage.verify"):
+        await verifier.verify(fixes, state.get("issues", []))
     return {"fixes": fixes}
 
 
@@ -133,6 +167,12 @@ async def report(state: ScanState, runtime: Runtime[ScanSession]) -> dict[str, A
         fixes=state.get("fixes", []),
         notes=state.get("notes", []),
     )
+    timings = session.timings.snapshot()
+    pages_load = sum(p.load_time_ms or 0 for p in result.pages) / 1000
+    result.timings = {"page_load": round(pages_load, 2), **timings}
+    if result.llm is not None:
+        result.timings["llm_wait"] = result.llm.wait_seconds
+        result.timings["llm_backoff"] = result.llm.backoff_seconds
     result.score = site_score(result.pages, result.issues)
     if result.fixes:
         result.score_after_fixes = score_after_fixes(result.pages, result.issues, result.fixes)

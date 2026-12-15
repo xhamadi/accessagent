@@ -87,7 +87,8 @@ Start a scan, follow its progress live, open the report and browse past scans. T
 (`/api/docs`) enforces the URL safety check and the page, time and LLM limits server-side, and
 rate-limits scans per client (`API_SCANS_PER_HOUR_PER_IP`). Every scan writes `result.json` and a
 standalone `report.html` (screenshots of each problem embedded) under `DATA_DIR`. The CLI writes
-the HTML report next to the JSON file. The score is explained in [docs/SCORING.md](docs/SCORING.md).
+the HTML report next to the JSON file. The score is explained in [docs/SCORING.md](docs/SCORING.md); scan speed and
+the `timings` in every result in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 Tests never call a real LLM. One optional live test checks the configured provider:
 `.\.venv\Scripts\python.exe -m pytest -m live`.

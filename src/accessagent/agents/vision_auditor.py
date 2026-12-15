@@ -15,11 +15,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page as PlaywrightPage
 from pydantic import BaseModel, Field, field_validator
 
-from accessagent.agents.imaging import Box, ImageShrinker, crop_element
+from accessagent.agents.imaging import Box, ImageShrinker, crop_regions
 from accessagent.agents.js_assets import page_function
 from accessagent.config import Settings
 from accessagent.llm.base import (
@@ -27,7 +26,7 @@ from accessagent.llm.base import (
     LLMBudgetExceededError,
     LLMConfigError,
     LLMError,
-    LLMRateLimitError,
+    LLMQuotaExhaustedError,
     LLMRequest,
 )
 from accessagent.llm.client import LLMClient
@@ -284,6 +283,24 @@ class VisionUnavailableError(Exception):
 
 
 @dataclass
+class PreparedBatch:
+    """One batch of cropped elements and the request to send for it."""
+
+    batch: list[Candidate]
+    images: list[ImageInput]
+    request: LLMRequest
+
+
+@dataclass
+class VisionPlan:
+    """Everything needed to judge a page without the browser."""
+
+    page_url: str
+    page_index: int
+    batches: list[PreparedBatch] = field(default_factory=list)
+
+
+@dataclass
 class VisionPageResult:
     issues: list[Issue] = field(default_factory=list)
     reviewed: int = 0
@@ -306,6 +323,7 @@ class VisionAuditor:
         self.evidence_dir = evidence_dir
         self.evidence_base = evidence_base
         self._collect_js = page_function("vision_candidates.js", arg="opts")
+        self._failed_in_a_row = 0
 
     async def audit(
         self,
@@ -315,22 +333,36 @@ class VisionAuditor:
         axe_selectors: list[str],
         page_index: int,
     ) -> VisionPageResult:
-        result = VisionPageResult()
+        """Prepare and judge one page (see :meth:`prepare` and :meth:`judge`)."""
+        plan = await self.prepare(
+            page, page_url, axe_selectors=axe_selectors, page_index=page_index
+        )
+        return await self.judge(plan)
+
+    async def prepare(
+        self,
+        page: PlaywrightPage,
+        page_url: str,
+        *,
+        axe_selectors: list[str],
+        page_index: int,
+    ) -> VisionPlan:
+        """Collect candidates and crop them (needs the open page, no LLM calls)."""
+        plan = VisionPlan(page_url=page_url, page_index=page_index)
         limit = self.settings.vision_max_elements_per_page
         if limit == 0:
-            return result
+            return plan
         found = await page.evaluate(
             self._collect_js, {"axeSelectors": axe_selectors, "minImagePx": MIN_IMAGE_PX}
         )
         candidates = select_candidates(found.get("candidates", []), limit)
         if not candidates:
-            return result
-
+            return plan
+        kept, crops = await self._images_for(page, candidates)
         batch_size = self.settings.vision_batch_size
-        for start in range(0, len(candidates), batch_size):
-            batch, images = await self._images_for(page, candidates[start : start + batch_size])
-            if not batch:
-                continue
+        for start in range(0, len(kept), batch_size):
+            batch = kept[start : start + batch_size]
+            images = crops[start : start + batch_size]
             prompt = build_prompt(
                 batch,
                 title=found.get("title", ""),
@@ -344,29 +376,48 @@ class VisionAuditor:
                 system=SYSTEM_PROMPT,
                 images=tuple(images),
             )
+            plan.batches.append(PreparedBatch(batch, images, request))
+        return plan
+
+    async def judge(self, plan: VisionPlan) -> VisionPageResult:
+        """Ask the model about a prepared page. Needs no browser, so it can run in the
+        background while other pages are crawled. The client limits how many calls run at once.
+        """
+        result = VisionPageResult()
+        for number, prepared in enumerate(plan.batches):
             try:
-                verdicts = await self.client.generate_json(request, VisionBatchResult)
+                verdicts = await self.client.generate_json(prepared.request, VisionBatchResult)
             except LLMBudgetExceededError:
-                skipped = len(candidates) - start
+                skipped = sum(len(b.batch) for b in plan.batches[number:])
                 result.notes.append(
                     f"vision: LLM call limit reached, {skipped} elements not reviewed"
                 )
                 break
-            except (LLMConfigError, LLMRateLimitError) as exc:
+            except LLMConfigError as exc:
+                raise VisionUnavailableError(str(exc)) from exc
+            except LLMQuotaExhaustedError as exc:
                 raise VisionUnavailableError(str(exc)) from exc
             except LLMError as exc:
                 result.notes.append(f"vision: batch skipped ({type(exc).__name__})")
-                logger.warning("Vision batch failed on %s: %s", page_url, exc)
+                logger.warning("Vision batch failed on %s: %s", plan.page_url, exc)
+                self._failed_in_a_row += 1
+                limit = self.settings.vision_max_failed_batches
+                if limit and self._failed_in_a_row >= limit:
+                    raise VisionUnavailableError(
+                        f"the model failed {self._failed_in_a_row} times in a row "
+                        f"({type(exc).__name__}); vision stopped for this scan"
+                    ) from exc
                 continue
-            result.reviewed += len(batch)
-            by_id = {c.id: (c, img) for c, img in zip(batch, images, strict=True)}
+            self._failed_in_a_row = 0
+            result.reviewed += len(prepared.batch)
+            by_id = {c.id: (c, img) for c, img in zip(prepared.batch, prepared.images, strict=True)}
             for verdict in verdicts.verdicts:
                 pair = by_id.get(verdict.element_id)
                 if pair is None:
                     continue
-                issue = self._to_issue(verdict, pair[0], page_url)
+                issue = self._to_issue(verdict, pair[0], plan.page_url)
                 if issue is not None:
-                    issue.evidence_path = self._save_evidence(pair[1], page_index, pair[0].id)
+                    issue.evidence_path = self._save_evidence(pair[1], plan.page_index, pair[0].id)
                     result.issues.append(issue)
         return result
 
@@ -406,7 +457,7 @@ class VisionAuditor:
             )
             try:
                 result = await self.client.generate_json(request, VisionBatchResult)
-            except (LLMConfigError, LLMRateLimitError, LLMBudgetExceededError) as exc:
+            except (LLMConfigError, LLMQuotaExhaustedError, LLMBudgetExceededError) as exc:
                 raise VisionUnavailableError(str(exc)) from exc
             except LLMError as exc:
                 logger.warning("Vision re-check failed: %s", exc)
@@ -424,21 +475,19 @@ class VisionAuditor:
         self, page: PlaywrightPage, batch: list[Candidate]
     ) -> tuple[list[Candidate], list[ImageInput]]:
         """Crop and shrink each element; elements whose crop fails are dropped."""
+        crops = await crop_regions(
+            page,
+            [(cand.box, KINDS[cand.kind].margin) for cand in batch],
+            self.shrinker,
+            max_px=self.settings.vision_image_max_px,
+            quality=self.settings.vision_jpeg_quality,
+        )
         kept: list[Candidate] = []
         images: list[ImageInput] = []
-        for cand in batch:
-            try:
-                png = await crop_element(page, cand.box, margin=KINDS[cand.kind].margin)
-                data = await self.shrinker.shrink(
-                    png,
-                    max_px=self.settings.vision_image_max_px,
-                    quality=self.settings.vision_jpeg_quality,
-                )
-            except PlaywrightError as exc:
-                logger.debug("Crop failed for %s: %s", cand.selector, exc.message)
-                continue
-            kept.append(cand)
-            images.append(ImageInput(data=data, mime_type="image/jpeg"))
+        for cand, data in zip(batch, crops, strict=True):
+            if data:
+                kept.append(cand)
+                images.append(ImageInput(data=data, mime_type="image/jpeg"))
         return kept, images
 
     def _to_issue(self, verdict: ElementVerdict, cand: Candidate, page_url: str) -> Issue | None:

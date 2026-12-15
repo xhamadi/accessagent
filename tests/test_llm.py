@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from accessagent.llm.base import (
     ImageInput,
     LLMBudgetExceededError,
     LLMConfigError,
+    LLMQuotaExhaustedError,
     LLMRateLimitError,
     LLMRequest,
     LLMResponseError,
@@ -112,7 +114,7 @@ async def test_retries_rate_limit_with_backoff() -> None:
     assert len(delays) == 2
     assert delays[0] >= 8  # rate-limit base delay
     assert 5 <= delays[1] <= 6  # server's retry_after wins
-    assert client.calls == 3  # every attempt counts against the budget
+    assert client.calls == 1  # rejected (429) attempts use no quota, so no budget either
 
 
 async def test_gives_up_after_max_retries() -> None:
@@ -122,6 +124,25 @@ async def test_gives_up_after_max_retries() -> None:
         await client.generate_json(REQUEST)
     assert client.calls == 3
     assert client.errors == 1
+
+
+async def test_slow_failures_are_not_retried() -> None:
+    """A 504 after a long wait is not retried: that would multiply the wait (seen: 232 s)."""
+
+    class SlowFailing(FakeProvider):
+        async def generate(self, request: LLMRequest) -> str:
+            self.requests.append(request)
+            await asyncio.sleep(0.2)
+            raise LLMTransientError("504")
+
+    provider = SlowFailing()
+    client = make_client(provider, max_retries=3, retry_window_seconds=0.1)
+    with pytest.raises(LLMTransientError):
+        await client.generate_json(REQUEST)
+    assert len(provider.requests) == 1
+    fast = FakeProvider(answers=[LLMTransientError("503"), '{"value": 3}'])
+    client = make_client(fast, max_retries=3, retry_window_seconds=0.1)
+    assert (await client.generate_json(REQUEST)).value == 3  # quick failures are retried
 
 
 async def test_invalid_json_is_retried_once_with_repair_hint() -> None:
@@ -214,6 +235,28 @@ def test_gemini_error_mapping(code: int, expected: type[Exception]) -> None:
         assert error.retry_after == pytest.approx(12.5)  # type: ignore[attr-defined]
 
 
+def test_gemini_daily_quota_is_not_a_rate_limit() -> None:
+    from accessagent.llm.gemini import _map_api_error
+
+    class FakeApiError(Exception):
+        code = 429
+        status = "RESOURCE_EXHAUSTED"
+
+    message = "quotaId: GenerateRequestsPerDayPerProjectPerModel-FreeTier. Retry in 20s."
+    assert isinstance(_map_api_error(FakeApiError(message)), LLMQuotaExhaustedError)
+
+
+async def test_rate_limit_waits_have_their_own_retry_count() -> None:
+    provider = FakeProvider(answers=[LLMRateLimitError("429", retry_after=1)] * 4)
+    client = make_client(provider, max_retries=0, rate_limit_retries=3)
+    with pytest.raises(LLMRateLimitError):
+        await client.generate_json(REQUEST)
+    assert len(client._sleep.delays) == 3  # type: ignore[attr-defined]
+    usage = client.usage()
+    assert usage.calls == 0
+    assert usage.backoff_seconds >= 3
+
+
 async def test_ollama_provider_posts_schema_and_images(monkeypatch: pytest.MonkeyPatch) -> None:
     import httpx
 
@@ -238,3 +281,31 @@ async def test_ollama_provider_posts_schema_and_images(monkeypatch: pytest.Monke
     assert seen["model"] == "v"
     assert seen["format"]["properties"]["value"]["type"] == "integer"
     assert seen["messages"][-1]["images"] == ["aW1n"]
+
+
+async def test_gemini_falls_back_when_vision_model_is_overloaded() -> None:
+    from accessagent.llm.gemini import GeminiProvider
+
+    provider = GeminiProvider("k", "text-m", "vision-m", 5, fallback_vision_model="backup-m")
+    used: list[str] = []
+
+    class Response:
+        text = '{"value": 1}'
+        candidates = ()
+
+    async def fake_call(model: str, contents: list, config: object) -> Response:
+        used.append(model)
+        if model == "vision-m":
+            raise LLMTransientError("503")
+        return Response()
+
+    provider._call = fake_call  # type: ignore[method-assign]
+    vision = LLMRequest(prompt="p", schema=REQUEST.schema, kind="vision")
+    assert await provider.generate(vision) == '{"value": 1}'
+    assert used == ["vision-m", "backup-m"]
+    assert provider.fallback_calls == 1
+    text = LLMRequest(prompt="p", schema=REQUEST.schema, kind="text")
+    used.clear()
+    provider._models["text"] = "vision-m"
+    with pytest.raises(LLMTransientError):
+        await provider.generate(text)  # text requests have no fallback

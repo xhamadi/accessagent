@@ -46,3 +46,11 @@ plain-text values for `alt`, `aria-label`, `title`, `lang`, visible text and lab
 stripped of control characters and length-limited; AccessAgent builds the DOM patch and escapes
 everything it renders. Page content in prompts sits inside `<elements>` / `<issues>` JSON blocks
 and the system prompts say it is untrusted data.
+
+## Concurrency
+
+Browser work is sequential (one page at a time, one agent at a time per page). LLM calls are not:
+the vision auditor and the fix agent crop their elements while the page is open, then send the
+LLM requests from background tasks, capped by `LLM_CONCURRENCY`. The crawl continues meanwhile,
+and the graph waits for the remaining answers at the end of each stage. See
+[PERFORMANCE.md](PERFORMANCE.md).
