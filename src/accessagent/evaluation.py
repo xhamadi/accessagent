@@ -8,6 +8,9 @@ Seeded elements carry ``data-gt="<bug id> ..."``. A reported issue matches a bug
 
 Each issue counts for at most one bug (the first that matches), so precision is
 "reported issues that point at a seeded bug" / "all reported issues".
+
+The real-website part (:func:`parse_sites`, :func:`summarize_site`, :func:`aggregate`) only
+produces aggregate numbers: results are never reported per site.
 """
 
 from __future__ import annotations
@@ -15,7 +18,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from playwright.async_api import BrowserContext
@@ -177,3 +180,111 @@ def f1_score(precision: float | None, recall: float) -> float | None:
 def axe_only(issues: list[Issue]) -> list[Issue]:
     """Issues axe-core reported (also those merged into another agent's finding)."""
     return [i for i in issues if i.source == "axe" or "axe" in i.also_found_by]
+
+
+# --- real-website benchmark (aggregate only) ------------------------------------------------
+
+
+class Site(BaseModel):
+    """One line of ``benchmark/sites.txt``."""
+
+    category: str
+    url: str
+
+
+def parse_sites(text: str) -> list[Site]:
+    """Parse ``<category> <url>`` lines; ``#`` starts a comment, blank lines are ignored."""
+    sites: list[Site] = []
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) != 2 or not parts[1].startswith(("http://", "https://")):
+            raise ValueError(f"sites.txt line {number}: expected '<category> <http(s) URL>'")
+        sites.append(Site(category=parts[0], url=parts[1]))
+    return sites
+
+
+class SiteRun(BaseModel):
+    """What one scan of one real site produced (stored per site, never published per site)."""
+
+    category: str
+    url: str
+    mode: Literal["no-llm", "llm"]
+    pages_scanned: int
+    duration_seconds: float
+    error: str | None = None
+    axe_issues: int = 0
+    all_issues: int = 0
+    by_source: dict[str, int] = Field(default_factory=dict)
+    only_found_by_new_agents: int = 0
+    fixes: dict[str, int] = Field(default_factory=dict)
+    llm_calls: int = 0
+    llm_disabled_reason: str | None = None
+
+
+def summarize_site(category: str, result) -> SiteRun:
+    """Turn a :class:`~accessagent.models.ScanResult` into the numbers we aggregate."""
+    by_source: dict[str, int] = {}
+    for issue in result.issues:
+        by_source[issue.source] = by_source.get(issue.source, 0) + 1
+    axe = axe_only(result.issues)
+    return SiteRun(
+        category=category,
+        url=result.target_url,
+        mode="llm" if "vision" in result.agents else "no-llm",
+        pages_scanned=len([p for p in result.pages if not p.error]),
+        duration_seconds=result.duration_seconds,
+        axe_issues=len(axe),
+        all_issues=len(result.issues),
+        by_source=by_source,
+        only_found_by_new_agents=len(result.issues) - len(axe),
+        fixes=result.fix_counts() if result.fixes else {},
+        llm_calls=result.llm.calls if result.llm else 0,
+        llm_disabled_reason=result.llm.disabled_reason if result.llm else None,
+    )
+
+
+def _median(values: list[float]) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    middle = ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2
+    return round(middle, 1)
+
+
+def aggregate(runs: list[SiteRun]) -> dict[str, Any]:
+    """Aggregate numbers overall and per category. Contains no URLs."""
+
+    def block(group: list[SiteRun]) -> dict[str, Any]:
+        ok = [r for r in group if r.error is None and r.pages_scanned > 0]
+        fixes: dict[str, int] = {}
+        for run in ok:
+            for status, count in run.fixes.items():
+                fixes[status] = fixes.get(status, 0) + count
+        tested = fixes.get("verified", 0) + fixes.get("failed", 0)
+        return {
+            "sites": len(group),
+            "sites_scanned": len(ok),
+            "pages": sum(r.pages_scanned for r in ok),
+            "median_issues_axe_only": _median([r.axe_issues for r in ok]),
+            "median_issues_accessagent": _median([r.all_issues for r in ok]),
+            "total_issues_axe_only": sum(r.axe_issues for r in ok),
+            "total_issues_accessagent": sum(r.all_issues for r in ok),
+            "issues_only_from_vision_or_keyboard": sum(r.only_found_by_new_agents for r in ok),
+            "sites_with_extra_findings": sum(r.only_found_by_new_agents > 0 for r in ok),
+            "fixes": fixes,
+            "fix_verification_rate": round(fixes.get("verified", 0) / tested, 3)
+            if tested
+            else None,
+            "median_seconds_per_site": _median([r.duration_seconds for r in ok]),
+            "llm_calls": sum(r.llm_calls for r in ok),
+        }
+
+    categories = sorted({r.category for r in runs})
+    return {
+        "overall": block(runs),
+        "by_category": {c: block([r for r in runs if r.category == c]) for c in categories},
+    }

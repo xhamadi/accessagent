@@ -6,7 +6,11 @@
 - `evaluate.py` - serves the site on 127.0.0.1, scans it once and scores "axe-core only" vs
   "AccessAgent" (precision, recall, F1). Writes `results/seeded-<mode>.json`.
 - `results/` - raw results; the seeded-site results are committed.
-- Real-site comparison (`sites.txt`): still to do.
+- `sites.txt` - 25 public websites in six categories (proposed; not scanned yet).
+- `real_sites.py` - scans each site in `sites.txt` (axe-only vs AccessAgent on the same scan),
+  resumable, with a daily LLM-call ledger. Per-site files stay local in `results/real/`;
+  only aggregate summaries (`results/real-summary-*.json`, no URLs) are committed.
+  Results from real sites are reported in aggregate only.
 
 ```powershell
 .\.venv\Scripts\python.exe benchmark\evaluate.py --no-llm   # axe + keyboard

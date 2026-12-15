@@ -1,0 +1,35 @@
+# Real-website benchmark: 25 public sites, "<category> <start URL>" per line.
+# Results are reported only in aggregate (per category and overall), never per site.
+# The crawler respects robots.txt, waits CRAWL_DELAY_SECONDS between pages and scans at most
+# --max-pages pages per site (default 3). Proposed list: confirm before running.
+
+government https://www.gov.uk/
+government https://www.gov.cz/
+government https://european-union.europa.eu/
+government https://www.usa.gov/
+government https://www.mvcr.cz/
+
+e-commerce https://www.alza.cz/
+e-commerce https://www.ikea.com/cz/cs/
+e-commerce https://www.etsy.com/
+e-commerce https://www.rohlik.cz/
+
+news https://www.bbc.com/news
+news https://ct24.ceskatelevize.cz/
+news https://www.irozhlas.cz/
+news https://www.theguardian.com/international
+
+education https://cuni.cz/
+education https://www.cvut.cz/
+education https://www.muni.cz/
+education https://www.vut.cz/
+education https://www.ox.ac.uk/
+
+ngo https://www.unicef.org/
+ngo https://www.amnesty.org/en/
+ngo https://www.wikimedia.org/
+ngo https://www.clovekvtisni.cz/
+
+open-source https://www.python.org/
+open-source https://www.mozilla.org/
+open-source https://www.debian.org/

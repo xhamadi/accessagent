@@ -88,3 +88,52 @@ def test_score_precision_recall_and_axe_only() -> None:
     assert [u["rule_id"] for u in full.unmatched] == ["r"]
     assert [i.id for i in axe_only(issues)] == ["i1", "i2"]
     assert score("none", [], truth, {}).precision is None
+
+
+def test_sites_file_is_valid_and_diverse() -> None:
+    from accessagent.evaluation import parse_sites
+
+    sites = parse_sites((SITE.parent / "sites.txt").read_text(encoding="utf-8"))
+    assert len(sites) == 25
+    assert len({s.url for s in sites}) == 25
+    assert {"government", "e-commerce", "news", "education", "ngo", "open-source"} <= {
+        s.category for s in sites
+    }
+
+
+def test_parse_sites_rejects_bad_lines() -> None:
+    import pytest
+
+    from accessagent.evaluation import parse_sites
+
+    assert parse_sites("# c\n\nnews https://a.test/  # x\n")[0].url == "https://a.test/"
+    with pytest.raises(ValueError, match="line 1"):
+        parse_sites("https://a.test/\n")
+    with pytest.raises(ValueError, match="line 1"):
+        parse_sites("news ftp://a.test/\n")
+
+
+def test_aggregate_has_no_urls_and_skips_failed_sites() -> None:
+    import json
+
+    from accessagent.evaluation import SiteRun, aggregate
+
+    runs = [
+        SiteRun(category="news", url="https://secret-a.test/", mode="llm", pages_scanned=3,
+                duration_seconds=40, axe_issues=10, all_issues=14, only_found_by_new_agents=4,
+                fixes={"verified": 3, "failed": 1, "unverifiable": 1}, llm_calls=12),
+        SiteRun(category="news", url="https://secret-b.test/", mode="llm", pages_scanned=2,
+                duration_seconds=20, axe_issues=4, all_issues=4, llm_calls=6),
+        SiteRun(category="ngo", url="https://secret-c.test/", mode="llm", pages_scanned=0,
+                duration_seconds=0, error="UnsafeUrlError"),
+    ]  # fmt: skip
+    summary = aggregate(runs)
+    assert "secret" not in json.dumps(summary)
+    overall = summary["overall"]
+    assert (overall["sites"], overall["sites_scanned"], overall["pages"]) == (3, 2, 5)
+    assert overall["median_issues_axe_only"] == 7.0
+    assert overall["median_issues_accessagent"] == 9.0
+    assert overall["sites_with_extra_findings"] == 1
+    assert overall["fix_verification_rate"] == 0.75
+    assert overall["llm_calls"] == 18
+    assert summary["by_category"]["ngo"]["sites_scanned"] == 0

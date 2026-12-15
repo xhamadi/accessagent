@@ -114,6 +114,59 @@ of the page, because single-page apps move focus to a heading on load), elements
 `tabindex` were reported as unreachable. They come first in the Tab order, before the starting
 point. The walk now wraps around once. Regression test: `tests/fixtures/site/tabindex.html`.
 
+## Real websites (method; not run yet)
+
+### Sites
+
+`benchmark/sites.txt` lists 25 public websites in six categories: government (5),
+e-commerce (4), news (4), education (5), NGOs (4) and open-source projects (3). Czech and
+international sites are mixed.
+
+**Reporting rule: results from real sites are reported only in aggregate**, overall and per
+category. No site is named in tables or text. Per-site raw files stay local
+(`benchmark/results/real/`, git-ignored). Only the aggregate summaries
+(`benchmark/results/real-summary-*.json`, no URLs) are committed.
+
+### Procedure
+
+`benchmark/real_sites.py` scans every site once per mode, with at most 3 pages per site. It
+respects robots.txt and the crawl delay, and has a 600 s time limit per site. "axe-core only" and
+"AccessAgent" are compared on the same scan, as on the seeded site.
+
+| Measure | How |
+|---------|-----|
+| issues per site | median and total, axe-core only vs AccessAgent |
+| extra findings | issues found only by the vision or keyboard agent; sites with at least one |
+| fix verification rate | verified / (verified + failed), with `--fix` |
+| cost | median seconds per site, LLM calls |
+| false positives | manual review of a random sample of vision findings (`--review-sample 40`) |
+
+On real sites there is no ground truth, so recall cannot be measured. Precision is estimated only
+from the manual review sample.
+
+### LLM budget plan (Gemini free tier)
+
+Free-tier limits are per model and change over time. The plan therefore does not depend on exact
+numbers: the runner counts calls per day in a ledger and stops before `--daily-budget`.
+AccessAgent waits out 429 per-minute limits and stops cleanly when the daily quota is used up.
+Sites already scanned are skipped, so every run continues where the last one stopped.
+
+Cost per site with 3 pages: about 3 vision calls per page plus 1-3 fix calls per page plus
+re-checks, capped at 30 calls per site. That is at most about 750 calls for 25 sites (expected
+300-450, because many elements are filtered out before the LLM).
+
+| Day | Run | LLM calls |
+|-----|-----|----------:|
+| 1 | `--no-llm --fix` on all 25 sites (axe + keyboard, rule-based fixes) | 0 |
+| 1 | `--llm --daily-budget 150` (about 5-8 sites) | up to 150 |
+| 2 | `--llm --daily-budget 150` (continues) | up to 150 |
+| 3 | `--llm --daily-budget 150` (continues, usually finishes) | up to 150 |
+| 3-4 | `--summarize`, `--review-sample 40`, manual review | 0 |
+
+A budget of 150 per day leaves room for development and the web demo on the same key. If the
+model's free daily limit turns out to be higher, raise `--daily-budget` and finish in fewer days.
+To reduce cost further, use `--max-pages 2`, or `--fix` only in the no-LLM run.
+
 ## Limitations and threats to validity
 
 - **The same author wrote the site, the ground truth and the tool.** The seeded bugs are the kinds
@@ -132,6 +185,6 @@ point. The walk now wraps around once. Regression test: `tests/fixtures/site/tab
 ## Still to do (with Hammad)
 
 - [ ] Full LLM run over all 8 pages once the daily Gemini quota has reset.
-- [ ] Real-site comparison over 20-30 public websites (`benchmark/sites.txt`): issues found per
-      tool, unique issues, fix verification rate, runtime and LLM calls.
+- [ ] Confirm the site list in `benchmark/sites.txt`, then run the real-site comparison
+      (`benchmark/real_sites.py`, plan above). Report it in aggregate only.
 - [ ] Manual review of a sample of LLM-reported issues on real sites to estimate false positives.

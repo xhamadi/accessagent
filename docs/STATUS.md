@@ -110,3 +110,13 @@ web UI, use `accessagent serve --allow-localhost`.
 - One unexplained crash (browser "target closed") in 1 of 17 profiling runs, right after a run of
   the old version; not reproduced in 15 further runs.
 - Tests: 213 passed, ruff clean.
+
+### Day 2, Task 4 - Real-website benchmark runner (not run)
+- `benchmark/sites.txt`: 25 proposed sites (government 5, e-commerce 4, news 4, education 5,
+  NGO 4, open source 3; Czech and international). Needs Hammad's OK before running.
+- `benchmark/real_sites.py`: one scan per site and mode (`--no-llm` / `--llm`), axe-only vs
+  AccessAgent from the same scan, optional `--fix`, resumable, daily LLM-call ledger
+  (`--daily-budget`, default 150), `--summarize` (aggregate only, no URLs) and `--review-sample`
+  (CSV for a manual false-positive check). Per-site files stay local and git-ignored.
+- LLM budget plan and reporting rule (aggregate only, no naming) in `docs/EVALUATION.md`.
+- Tests: aggregation has no URLs, failed sites are skipped, sites.txt is valid (7 evaluation tests).

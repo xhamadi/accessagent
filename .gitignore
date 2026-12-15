@@ -30,6 +30,7 @@ out*.json
 benchmark/results/*
 !benchmark/results/.gitkeep
 !benchmark/results/seeded-*.json
+!benchmark/results/real-summary-*.json
 
 # Playwright
 test-results/
