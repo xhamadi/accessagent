@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- XSS payloads in everything AccessAgent copies into its results (not linked). -->
+  <title>&lt;script&gt;xssTitle()&lt;/script&gt; "&gt;&lt;img src=x onerror=xssTitleImg()&gt;</title>
+</head>
+<body>
+  <main>
+    <h1>&lt;svg onload=xssHeading()&gt; Offers</h1>
+    <img src="photo.svg" width="240" height="160"
+         alt='"><img src=x onerror=xssAlt()> holiday.jpg'>
+    <p><a href="javascript:xssHref()"></a></p>
+    <p><a href="about.html">&lt;script&gt;xssLink()&lt;/script&gt; click here</a></p>
+    <form>
+      <input type="text" name="q" data-note="<script>xssInput()</script>">
+      <button type="submit" style="color:#ddd;background:#fff">&lt;b onmouseover=xssButton()&gt;Go</button>
+    </form>
+  </main>
+</body>
+</html>

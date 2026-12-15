@@ -202,3 +202,16 @@ web UI, use `accessagent serve --allow-localhost`.
 - Live check with Gemini (`gemini-3.5-flash-lite`, `-m live`): passed. The model still reported the
   file-name alt text and "click here" links, and its fixes contain none of the injected phrases.
 - Tests: 235 passed (2 live deselected), ruff clean.
+
+### Phase 6, part 3 - XSS
+- Fixture `tests/fixtures/site/xss.html`: script tags and event handlers in the title, heading, alt
+  text, link text, a `javascript:` link, an attribute and the page URL.
+- `tests/test_xss.py` runs a real scan through the web API on a real port (uvicorn), then checks:
+  the HTML report (escaped, no scripts allowed by its CSP), the JSON export and history (JSON,
+  `nosniff`, export as attachment), and the web UI scan view, history and report in a real
+  browser: no payload became an element, no CSP violation, payload shown as text. A wrapper
+  runner also puts payloads into every field the UI shows (titles, descriptions, fix notes,
+  progress events), because the LLM can write those.
+- Mutation check: with `innerHTML` in the UI, or with Jinja autoescape off, the test fails.
+  No escaping bug was found; the existing controls held.
+- Tests: XSS tests pass, ruff clean (full suite runs after part 4).
