@@ -240,12 +240,16 @@ class KeyboardAgent:
         for stop in visited:
             if len(issues) >= MAX_REPORTED_PER_TYPE:
                 break
+            rule = "keyboard-focus-not-visible"
+            title = "Focus indicator is not visible"
             if stop.indicator is False:
                 description = (
                     f"When '{stop.name or stop.selector}' receives keyboard focus nothing "
                     "changes visually (no outline, border, shadow or color change)."
                 )
             elif not stop.in_viewport:
+                rule = "keyboard-focus-offscreen"
+                title = "Focused element is off screen"
                 description = (
                     f"'{stop.name or stop.selector}' receives focus but stays outside the "
                     "visible area, so users cannot see where focus is."
@@ -255,12 +259,12 @@ class KeyboardAgent:
             issues.append(
                 _issue(
                     page_url,
-                    "keyboard-focus-not-visible",
+                    rule,
                     "2.4.7",
                     Severity.SERIOUS,
                     stop.selector,
                     stop.html,
-                    "Focus indicator is not visible",
+                    title,
                     description,
                 )
             )

@@ -137,3 +137,18 @@ def test_aggregate_has_no_urls_and_skips_failed_sites() -> None:
     assert overall["fix_verification_rate"] == 0.75
     assert overall["llm_calls"] == 18
     assert summary["by_category"]["ngo"]["sites_scanned"] == 0
+
+
+def test_site_without_pages_records_why() -> None:
+    from datetime import UTC, datetime
+
+    from accessagent.evaluation import summarize_site
+    from accessagent.models import Page, ScanResult, SkippedUrl
+
+    now = datetime.now(UTC)
+    base = {"scan_id": "s", "target_url": "https://a.test/", "started_at": now, "finished_at": now,
+            "stop_reason": "completed", "max_pages": 3, "browser": "x"}  # fmt: skip
+    robots = ScanResult(**base, skipped=[SkippedUrl(url="https://a.test/", reason="robots_txt")])
+    assert summarize_site("ngo", robots).error == "robots.txt disallows crawling"
+    slow = ScanResult(**base, pages=[Page(url="https://a.test/", error="timed out while loading")])
+    assert summarize_site("ngo", slow).error == "start page timed out"

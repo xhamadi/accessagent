@@ -23,14 +23,19 @@
 Tests: 216 passed (1 live test deselected), ruff clean. Commits: `3d11e1d`, `2027df6` and the
 final Task 2/3 commit.
 
+**Later the same day: real sites without the LLM.** 18 of 25 sites scanned (4 block crawlers
+in robots.txt, 2 answer 403, 1 redirects to another host). Median issues per site: axe-core
+8.5, AccessAgent 19.5; 271 extra keyboard findings, not yet reviewed by hand. 213 of 252
+rule-based fixes verified (85%). Reported in aggregate in `docs/EVALUATION.md`.
+
 ## Needs Hammad (updated 2026-12-15)
 
 - **`.env` lines to check** (I cannot read `.env`): add
   `GEMINI_FALLBACK_VISION_MODEL=gemini-3.5-flash-lite`. If your `.env` still has the old
   `LLM_TIMEOUT_SECONDS=90` or `LLM_MAX_RETRIES=3`, change them to 45 and 2 (or delete them).
   These two settings made one page take 232 s.
-- **Confirm `benchmark/sites.txt`** (25 sites), then start the real-site plan:
-  `.\.venv\Scripts\python.exe benchmark\real_sites.py --no-llm --fix`.
+- **Real-site LLM run** (about 3 days at 150 calls/day): `.\.venv\Scripts\python.exe benchmark\real_sites.py --llm --fix --daily-budget 150`, once a day.
+- **Manual review** of a sample of keyboard findings on real sites (are the "focus not visible" findings real?).
 - **Optional:** repeat the seeded LLM benchmark with `gemini-3.8-flash` when it is not
   overloaded, to compare models.
 - **Groq and Ollama providers** are unit-tested with fakes only, not live.
@@ -158,3 +163,18 @@ web UI, use `accessagent serve --allow-localhost`.
   ("click here" -> "learn how we grow them"), as the improved prompt asks (WCAG 2.5.3).
   Last night the old prompt kept "click here" and the fix failed verification.
 - Caveat: the verifier's vision re-check uses the same model that wrote the fix.
+
+### Real websites, run without the LLM
+- `real_sites.py --no-llm --fix` on all 25 sites, then `--retry-timeouts --page-timeout 90` for 6
+  sites that timed out on the slow connection. 18 of 25 gave results; aggregate numbers in
+  `docs/EVALUATION.md`, summary in `benchmark/results/real-summary-no-llm.json`.
+- Found and fixed while running:
+  - Off-screen focus (a skip link or menu link that stays outside the viewport) now has its own
+    rule, `keyboard-focus-offscreen`, and a fix that shows the element while focused. Before,
+    it got an outline fix that could never pass. Regression test with `offscreen.html`.
+  - A start page that redirected to another host left no record; now it is an `off_site` skip.
+  - Sites with no pages now record why (robots.txt, timeout, HTTP error, redirect).
+  - New runner options `--page-timeout` and `--retry-timeouts`.
+- Off-screen fixes still fail for links in collapsed dropdown menus (the menu must open on
+  focus); the verifier reports them as failed, which is correct.
+- Tests: 219 passed (1 live deselected), ruff clean.

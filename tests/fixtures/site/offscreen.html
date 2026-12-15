@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fixture shop - Off-screen focus (not linked: fix regression test)</title>
+  <style>
+    /* BUG (WCAG 2.4.7): the skip link stays off screen when it receives focus */
+    .hidden-skip { position: absolute; left: -9999px; top: 0; }
+  </style>
+</head>
+<body>
+  <a class="hidden-skip" href="#main">Skip to main content</a>
+  <main id="main">
+    <h1>Opening hours</h1>
+    <p><a href="about.html">About us</a></p>
+  </main>
+</body>
+</html>

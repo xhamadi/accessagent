@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-14T22:36:21.435684+00:00",
+  "created_at": "2026-12-15T11:18:53.963446+00:00",
   "mode": "no-llm",
   "pages_scanned": 9,
   "agents": [
@@ -7,7 +7,7 @@
     "keyboard"
   ],
   "llm_usage": null,
-  "duration_seconds": 14.6,
+  "duration_seconds": 13.99,
   "scores": [
     {
       "tool": "axe-core only",
@@ -163,8 +163,8 @@
   "table": "| Tool | Issues reported | Matched a seeded bug | Precision | Bugs found | Recall | F1 |\n|------|----------------:|---------------------:|----------:|-----------:|-------:|---:|\n| axe-core only | 26 | 26 | 100% | 22/50 | 44% | 0.61 |\n| AccessAgent (axe + keyboard) | 38 | 37 | 97% | 31/50 | 62% | 0.76 |\n\n| Tool | axe bugs | vision bugs | keyboard bugs | manual bugs |\n|------|---:|---:|---:|---:|\n| axe-core only | 21/23 | 1/14 | 0/9 | 0/4 |\n| AccessAgent (axe + keyboard) | 21/23 | 1/14 | 9/9 | 0/4 |",
   "issues": [
     {
-      "id": "453143f10acf",
-      "page_url": "http://127.0.0.1:64846/",
+      "id": "ec25fd039072",
+      "page_url": "http://127.0.0.1:53384/",
       "rule_id": "color-contrast",
       "wcag_criteria": [
         "1.4.3"
@@ -184,8 +184,8 @@
       "wcag_criterion": "1.4.3"
     },
     {
-      "id": "cf6896cccf06",
-      "page_url": "http://127.0.0.1:64846/",
+      "id": "6ab14fb309ea",
+      "page_url": "http://127.0.0.1:53384/",
       "rule_id": "image-alt",
       "wcag_criteria": [
         "1.1.1"
@@ -205,8 +205,8 @@
       "wcag_criterion": "1.1.1"
     },
     {
-      "id": "090f3b593959",
-      "page_url": "http://127.0.0.1:64846/",
+      "id": "e96439f72ded",
+      "page_url": "http://127.0.0.1:53384/",
       "rule_id": "link-name",
       "wcag_criteria": [
         "2.4.4",
@@ -227,8 +227,8 @@
       "wcag_criterion": "2.4.4"
     },
     {
-      "id": "ab78aa409557",
-      "page_url": "http://127.0.0.1:64846/",
+      "id": "fe3ea3410582",
+      "page_url": "http://127.0.0.1:53384/",
       "rule_id": "keyboard-focus-not-visible",
       "wcag_criteria": [
         "2.4.7"
@@ -248,8 +248,8 @@
       "wcag_criterion": "2.4.7"
     },
     {
-      "id": "342e97fdcc5b",
-      "page_url": "http://127.0.0.1:64846/index.html",
+      "id": "ad4296c5d875",
+      "page_url": "http://127.0.0.1:53384/index.html",
       "rule_id": "color-contrast",
       "wcag_criteria": [
         "1.4.3"
@@ -269,8 +269,8 @@
       "wcag_criterion": "1.4.3"
     },
     {
-      "id": "e2c0b36b532b",
-      "page_url": "http://127.0.0.1:64846/index.html",
+      "id": "94881632ab0f",
+      "page_url": "http://127.0.0.1:53384/index.html",
       "rule_id": "image-alt",
       "wcag_criteria": [
         "1.1.1"
@@ -290,8 +290,8 @@
       "wcag_criterion": "1.1.1"
     },
     {
-      "id": "faeb58368988",
-      "page_url": "http://127.0.0.1:64846/index.html",
+      "id": "2bae5d044635",
+      "page_url": "http://127.0.0.1:53384/index.html",
       "rule_id": "link-name",
       "wcag_criteria": [
         "2.4.4",
@@ -312,8 +312,8 @@
       "wcag_criterion": "2.4.4"
     },
     {
-      "id": "c31406b79754",
-      "page_url": "http://127.0.0.1:64846/index.html",
+      "id": "a2b3872be4cb",
+      "page_url": "http://127.0.0.1:53384/index.html",
       "rule_id": "keyboard-focus-not-visible",
       "wcag_criteria": [
         "2.4.7"
@@ -333,8 +333,8 @@
       "wcag_criterion": "2.4.7"
     },
     {
-      "id": "248d36e686a1",
-      "page_url": "http://127.0.0.1:64846/catalog.html",
+      "id": "53cecfb3a47c",
+      "page_url": "http://127.0.0.1:53384/catalog.html",
       "rule_id": "button-name",
       "wcag_criteria": [
         "4.1.2"
@@ -354,8 +354,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "baf06d476b79",
-      "page_url": "http://127.0.0.1:64846/catalog.html",
+      "id": "00c7400d1920",
+      "page_url": "http://127.0.0.1:53384/catalog.html",
       "rule_id": "label",
       "wcag_criteria": [
         "4.1.2"
@@ -375,8 +375,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "a8005787ff40",
-      "page_url": "http://127.0.0.1:64846/catalog.html",
+      "id": "c7c251f71686",
+      "page_url": "http://127.0.0.1:53384/catalog.html",
       "rule_id": "select-name",
       "wcag_criteria": [
         "4.1.2"
@@ -396,8 +396,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "913c934e6f02",
-      "page_url": "http://127.0.0.1:64846/catalog.html",
+      "id": "66ff5f450b84",
+      "page_url": "http://127.0.0.1:53384/catalog.html",
       "rule_id": "td-headers-attr",
       "wcag_criteria": [
         "1.3.1"
@@ -417,8 +417,8 @@
       "wcag_criterion": "1.3.1"
     },
     {
-      "id": "1c59523afefb",
-      "page_url": "http://127.0.0.1:64846/catalog.html",
+      "id": "fa56f54161b9",
+      "page_url": "http://127.0.0.1:53384/catalog.html",
       "rule_id": "keyboard-positive-tabindex",
       "wcag_criteria": [
         "2.4.3"
@@ -438,8 +438,8 @@
       "wcag_criterion": "2.4.3"
     },
     {
-      "id": "e90ff0a06c68",
-      "page_url": "http://127.0.0.1:64846/events.html",
+      "id": "bbfd771c182e",
+      "page_url": "http://127.0.0.1:53384/events.html",
       "rule_id": "frame-title",
       "wcag_criteria": [
         "4.1.2"
@@ -459,8 +459,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "976fe60c1712",
-      "page_url": "http://127.0.0.1:64846/events.html",
+      "id": "afec14403a27",
+      "page_url": "http://127.0.0.1:53384/events.html",
       "rule_id": "marquee",
       "wcag_criteria": [
         "2.2.2"
@@ -480,8 +480,8 @@
       "wcag_criterion": "2.2.2"
     },
     {
-      "id": "be56425ee011",
-      "page_url": "http://127.0.0.1:64846/events.html",
+      "id": "9565cc432874",
+      "page_url": "http://127.0.0.1:53384/events.html",
       "rule_id": "keyboard-focus-not-visible",
       "wcag_criteria": [
         "2.4.7"
@@ -501,8 +501,8 @@
       "wcag_criterion": "2.4.7"
     },
     {
-      "id": "f53d68e13f23",
-      "page_url": "http://127.0.0.1:64846/events.html",
+      "id": "690716c12e62",
+      "page_url": "http://127.0.0.1:53384/events.html",
       "rule_id": "keyboard-unreachable",
       "wcag_criteria": [
         "2.1.1"
@@ -522,8 +522,8 @@
       "wcag_criterion": "2.1.1"
     },
     {
-      "id": "1c937c63b330",
-      "page_url": "http://127.0.0.1:64846/contact.html",
+      "id": "be4ec6476ae5",
+      "page_url": "http://127.0.0.1:53384/contact.html",
       "rule_id": "aria-required-attr",
       "wcag_criteria": [
         "4.1.2"
@@ -543,8 +543,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "3dceda22b8e2",
-      "page_url": "http://127.0.0.1:64846/contact.html",
+      "id": "8eaa30f6f1d5",
+      "page_url": "http://127.0.0.1:53384/contact.html",
       "rule_id": "autocomplete-valid",
       "wcag_criteria": [
         "1.3.5"
@@ -564,8 +564,8 @@
       "wcag_criterion": "1.3.5"
     },
     {
-      "id": "fcb64a83c172",
-      "page_url": "http://127.0.0.1:64846/contact.html",
+      "id": "881a7710ac1e",
+      "page_url": "http://127.0.0.1:53384/contact.html",
       "rule_id": "label-content-name-mismatch",
       "wcag_criteria": [
         "2.5.3"
@@ -585,8 +585,8 @@
       "wcag_criterion": "2.5.3"
     },
     {
-      "id": "6947ddf8758f",
-      "page_url": "http://127.0.0.1:64846/contact.html",
+      "id": "c4682baa7968",
+      "page_url": "http://127.0.0.1:53384/contact.html",
       "rule_id": "target-size",
       "wcag_criteria": [
         "2.5.8"
@@ -606,8 +606,8 @@
       "wcag_criterion": "2.5.8"
     },
     {
-      "id": "54e2787d8e60",
-      "page_url": "http://127.0.0.1:64846/contact.html",
+      "id": "f47e9cb15e1d",
+      "page_url": "http://127.0.0.1:53384/contact.html",
       "rule_id": "target-size",
       "wcag_criteria": [
         "2.5.8"
@@ -627,8 +627,8 @@
       "wcag_criterion": "2.5.8"
     },
     {
-      "id": "c0cbc3f99bb2",
-      "page_url": "http://127.0.0.1:64846/contact.html",
+      "id": "7d9191d00776",
+      "page_url": "http://127.0.0.1:53384/contact.html",
       "rule_id": "keyboard-unreachable",
       "wcag_criteria": [
         "2.1.1"
@@ -648,8 +648,8 @@
       "wcag_criterion": "2.1.1"
     },
     {
-      "id": "18f3c4cebfba",
-      "page_url": "http://127.0.0.1:64846/gallery.html",
+      "id": "fa6ca1412867",
+      "page_url": "http://127.0.0.1:53384/gallery.html",
       "rule_id": "aria-hidden-focus",
       "wcag_criteria": [
         "4.1.2"
@@ -669,8 +669,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "36b8e2a015a1",
-      "page_url": "http://127.0.0.1:64846/gallery.html",
+      "id": "5c5bfc068a52",
+      "page_url": "http://127.0.0.1:53384/gallery.html",
       "rule_id": "input-image-alt",
       "wcag_criteria": [
         "1.1.1",
@@ -691,9 +691,9 @@
       "wcag_criterion": "1.1.1"
     },
     {
-      "id": "15b7f941f9c8",
-      "page_url": "http://127.0.0.1:64846/gallery.html",
-      "rule_id": "keyboard-focus-not-visible",
+      "id": "066c59361ab8",
+      "page_url": "http://127.0.0.1:53384/gallery.html",
+      "rule_id": "keyboard-focus-offscreen",
       "wcag_criteria": [
         "2.4.7"
       ],
@@ -701,7 +701,7 @@
       "severity": "serious",
       "selector": "#main > a",
       "html_snippet": "<a class=\"skip-top\" href=\"#main\" style=\"position:absolute; left:-9999px\" data-gt=\"b32\" data-accessagent-kb=\"k12\">Back to top</a>",
-      "title": "Focus indicator is not visible",
+      "title": "Focused element is off screen",
       "description": "'Back to top' receives focus but stays outside the visible area, so users cannot see where focus is.",
       "failure_summary": null,
       "help_url": "https://www.w3.org/WAI/WCAG22/quickref/#focus-visible",
@@ -712,8 +712,8 @@
       "wcag_criterion": "2.4.7"
     },
     {
-      "id": "352bc622db9e",
-      "page_url": "http://127.0.0.1:64846/account.html",
+      "id": "4f6f23522239",
+      "page_url": "http://127.0.0.1:53384/account.html",
       "rule_id": "label",
       "wcag_criteria": [
         "4.1.2"
@@ -733,8 +733,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "ace4cd57abff",
-      "page_url": "http://127.0.0.1:64846/account.html",
+      "id": "86d698fd2b22",
+      "page_url": "http://127.0.0.1:53384/account.html",
       "rule_id": "meta-viewport",
       "wcag_criteria": [
         "1.4.4"
@@ -754,8 +754,8 @@
       "wcag_criterion": "1.4.4"
     },
     {
-      "id": "c3ba1b91fce2",
-      "page_url": "http://127.0.0.1:64846/account.html",
+      "id": "bcc2f727da3c",
+      "page_url": "http://127.0.0.1:53384/account.html",
       "rule_id": "keyboard-trap",
       "wcag_criteria": [
         "2.1.2"
@@ -775,8 +775,8 @@
       "wcag_criterion": "2.1.2"
     },
     {
-      "id": "493260fe7c01",
-      "page_url": "http://127.0.0.1:64846/account.html",
+      "id": "039e62fbdc92",
+      "page_url": "http://127.0.0.1:53384/account.html",
       "rule_id": "keyboard-unreachable",
       "wcag_criteria": [
         "2.1.1"
@@ -796,8 +796,8 @@
       "wcag_criterion": "2.1.1"
     },
     {
-      "id": "9e3116ce61a9",
-      "page_url": "http://127.0.0.1:64846/account.html",
+      "id": "a1b4b1161e3e",
+      "page_url": "http://127.0.0.1:53384/account.html",
       "rule_id": "keyboard-skip-link",
       "wcag_criteria": [
         "2.4.1"
@@ -817,8 +817,8 @@
       "wcag_criterion": "2.4.1"
     },
     {
-      "id": "ac54175ba74f",
-      "page_url": "http://127.0.0.1:64846/news.html",
+      "id": "4dd4bcebe662",
+      "page_url": "http://127.0.0.1:53384/news.html",
       "rule_id": "html-has-lang",
       "wcag_criteria": [
         "3.1.1"
@@ -838,8 +838,8 @@
       "wcag_criterion": "3.1.1"
     },
     {
-      "id": "f112197447b3",
-      "page_url": "http://127.0.0.1:64846/news.html",
+      "id": "6e6e749ed344",
+      "page_url": "http://127.0.0.1:53384/news.html",
       "rule_id": "listitem",
       "wcag_criteria": [
         "1.3.1"
@@ -859,8 +859,8 @@
       "wcag_criterion": "1.3.1"
     },
     {
-      "id": "b84b8a1cceeb",
-      "page_url": "http://127.0.0.1:64846/news.html",
+      "id": "3964da5344ab",
+      "page_url": "http://127.0.0.1:53384/news.html",
       "rule_id": "valid-lang",
       "wcag_criteria": [
         "3.1.2"
@@ -880,8 +880,8 @@
       "wcag_criterion": "3.1.2"
     },
     {
-      "id": "46a99fc50396",
-      "page_url": "http://127.0.0.1:64846/help.html",
+      "id": "487b71e69f04",
+      "page_url": "http://127.0.0.1:53384/help.html",
       "rule_id": "aria-roles",
       "wcag_criteria": [
         "4.1.2"
@@ -901,8 +901,8 @@
       "wcag_criterion": "4.1.2"
     },
     {
-      "id": "7fbff3d8e50a",
-      "page_url": "http://127.0.0.1:64846/help.html",
+      "id": "77aed3af6325",
+      "page_url": "http://127.0.0.1:53384/help.html",
       "rule_id": "document-title",
       "wcag_criteria": [
         "2.4.2"
@@ -922,8 +922,8 @@
       "wcag_criterion": "2.4.2"
     },
     {
-      "id": "496b16a6fbe0",
-      "page_url": "http://127.0.0.1:64846/help.html",
+      "id": "ed6c62f1c0b5",
+      "page_url": "http://127.0.0.1:53384/help.html",
       "rule_id": "keyboard-focus-not-visible",
       "wcag_criteria": [
         "2.4.7"
@@ -943,8 +943,8 @@
       "wcag_criterion": "2.4.7"
     },
     {
-      "id": "34d804f5a5ac",
-      "page_url": "http://127.0.0.1:64846/help.html",
+      "id": "3a2555dc92ba",
+      "page_url": "http://127.0.0.1:53384/help.html",
       "rule_id": "keyboard-focus-not-visible",
       "wcag_criteria": [
         "2.4.7"

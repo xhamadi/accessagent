@@ -32,7 +32,7 @@
     {"id": "b29", "page": "gallery.html", "criteria": ["1.1.1"], "expected": "vision", "rules": ["vision-alt-text"], "description": "Alt text is a camera file name"},
     {"id": "b30", "page": "gallery.html", "criteria": ["1.1.1", "4.1.2"], "expected": "axe", "rules": ["input-image-alt"], "description": "Image button without alt"},
     {"id": "b31", "page": "gallery.html", "criteria": ["4.1.2"], "expected": "axe", "rules": ["aria-hidden-focus"], "description": "Focusable link inside aria-hidden"},
-    {"id": "b32", "page": "gallery.html", "criteria": ["2.4.7", "2.4.11"], "expected": "keyboard", "rules": ["keyboard-focus-not-visible"], "description": "Link stays off screen when focused"},
+    {"id": "b32", "page": "gallery.html", "criteria": ["2.4.7", "2.4.11"], "expected": "keyboard", "rules": ["keyboard-focus-not-visible", "keyboard-focus-offscreen"], "description": "Link stays off screen when focused"},
     {"id": "b33", "page": "gallery.html", "criteria": ["2.2.2"], "expected": "manual", "rules": [], "description": "Auto-changing carousel without pause"},
     {"id": "b34", "page": "account.html", "criteria": ["2.4.1"], "expected": "keyboard", "rules": ["keyboard-skip-link", "bypass"], "page_level": true, "description": "No skip link or other way to bypass the navigation"},
     {"id": "b35", "page": "account.html", "criteria": ["2.1.2"], "expected": "keyboard", "rules": ["keyboard-trap"], "description": "Keyboard trap between two fields"},

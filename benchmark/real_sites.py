@@ -31,6 +31,7 @@ from playwright.async_api import Error as PlaywrightError
 from accessagent.config import Settings
 from accessagent.crawler.url_safety import UnsafeUrlError
 from accessagent.evaluation import SiteRun, aggregate, parse_sites, summarize_site
+from accessagent.models import ScanResult
 from accessagent.scanner import run_scan
 
 HERE = Path(__file__).resolve().parent
@@ -61,7 +62,15 @@ def site_file(mode: str, index: int, category: str, suffix: str) -> Path:
 
 
 async def scan_site(
-    index: int, category: str, url: str, *, mode: str, max_pages: int, fix: bool, calls: int
+    index: int,
+    category: str,
+    url: str,
+    *,
+    mode: str,
+    max_pages: int,
+    fix: bool,
+    calls: int,
+    page_timeout: float,
 ) -> SiteRun:
     settings = Settings().model_copy(
         update={
@@ -70,6 +79,7 @@ async def scan_site(
             "llm_max_calls_per_scan": calls,
             "scan_timeout_seconds": 600.0,
             "save_screenshots": False,
+            "page_timeout_seconds": page_timeout,
         }
     )
     try:
@@ -89,7 +99,22 @@ async def scan_site(
     return summarize_site(category, result)
 
 
-async def run(mode: str, *, max_pages: int, fix: bool, limit: int, daily_budget: int) -> None:
+def forget_timeouts(mode: str) -> int:
+    """Delete per-site results whose start page timed out, so the next run scans them again."""
+    removed = 0
+    for path in sorted((RAW / mode).glob("*.json")):
+        if path.name.endswith(".scan.json"):
+            continue
+        if _load_run(path).error == "start page timed out":
+            path.unlink()
+            path.with_name(path.name.replace(".json", ".scan.json")).unlink(missing_ok=True)
+            removed += 1
+    return removed
+
+
+async def run(
+    mode: str, *, max_pages: int, fix: bool, limit: int, daily_budget: int, page_timeout: float
+) -> None:
     sites = parse_sites(SITES.read_text(encoding="utf-8"))
     (RAW / mode).mkdir(parents=True, exist_ok=True)
     scanned = 0
@@ -109,7 +134,14 @@ async def run(mode: str, *, max_pages: int, fix: bool, limit: int, daily_budget:
                 return
         print(f"[{index}/{len(sites)}] {site.category} ...", flush=True)
         result = await scan_site(
-            index, site.category, site.url, mode=mode, max_pages=max_pages, fix=fix, calls=calls
+            index,
+            site.category,
+            site.url,
+            mode=mode,
+            max_pages=max_pages,
+            fix=fix,
+            calls=calls,
+            page_timeout=page_timeout,
         )
         out.write_text(result.model_dump_json(indent=2), encoding="utf-8")
         if mode == "llm":
@@ -122,12 +154,22 @@ async def run(mode: str, *, max_pages: int, fix: bool, limit: int, daily_budget:
     print("All sites scanned in this mode.")
 
 
+def _load_run(path: Path) -> SiteRun:
+    """Per-site numbers, recomputed from the full scan result when it exists."""
+    run = SiteRun.model_validate_json(path.read_text(encoding="utf-8"))
+    scan = path.with_name(path.name.replace(".json", ".scan.json"))
+    if scan.exists():
+        result = ScanResult.model_validate_json(scan.read_text(encoding="utf-8"))
+        run = summarize_site(run.category, result)
+    return run
+
+
 def summarize() -> None:
     for mode in ("no-llm", "llm"):
         files = [
             f for f in sorted((RAW / mode).glob("*.json")) if not f.name.endswith(".scan.json")
         ]
-        runs = [SiteRun.model_validate_json(f.read_text(encoding="utf-8")) for f in files]
+        runs = [_load_run(f) for f in files]
         if not runs:
             continue
         summary = {"mode": mode, **aggregate(runs)}
@@ -181,6 +223,12 @@ def main() -> None:
     parser.add_argument("--fix", action="store_true", help="Also write and verify fixes.")
     parser.add_argument("--limit", type=int, default=100, help="Sites to scan in this run.")
     parser.add_argument("--daily-budget", type=int, default=150, help="LLM calls per day.")
+    parser.add_argument(
+        "--page-timeout", type=float, default=30.0, help="Seconds per page load (slow networks)."
+    )
+    parser.add_argument(
+        "--retry-timeouts", action="store_true", help="Scan sites again whose start page timed out."
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.WARNING)
     if args.summarize:
@@ -189,6 +237,8 @@ def main() -> None:
         review_sample(args.review_sample)
     else:
         mode = "llm" if args.llm else "no-llm"
+        if args.retry_timeouts:
+            print(f"{forget_timeouts(mode)} timed-out sites will be scanned again.")
         asyncio.run(
             run(
                 mode,
@@ -196,6 +246,7 @@ def main() -> None:
                 fix=args.fix,
                 limit=args.limit,
                 daily_budget=args.daily_budget,
+                page_timeout=args.page_timeout,
             )
         )
 

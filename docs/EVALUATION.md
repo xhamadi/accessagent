@@ -1,6 +1,6 @@
 # Evaluation (first draft)
 
-Status: the seeded-site part is done; the real-website runner is ready but not run yet (Phase 5, with Hammad).
+Status: the seeded-site part is done; on real websites the run without the LLM is done, the LLM run is still to do (Phase 5, with Hammad).
 Raw results: `benchmark/results/seeded-no-llm.json`, `benchmark/results/seeded-llm.json`.
 
 ## Question
@@ -147,7 +147,7 @@ of the page, because single-page apps move focus to a heading on load), elements
 `tabindex` were reported as unreachable. They come first in the Tab order, before the starting
 point. The walk now wraps around once. Regression test: `tests/fixtures/site/tabindex.html`.
 
-## Real websites (method; not run yet)
+## Real websites
 
 ### Sites
 
@@ -176,6 +176,51 @@ respects robots.txt and the crawl delay, and has a 600 s time limit per site. "a
 
 On real sites there is no ground truth, so recall cannot be measured. Precision is estimated only
 from the manual review sample.
+
+### Results without the LLM (axe + keyboard), run 2026-12-15
+
+Command: `real_sites.py --no-llm --fix`, then `--retry-timeouts --page-timeout 90` for the six
+sites whose start page did not load within 30 s on a slow home connection (about 17 KB/s).
+Summary: `benchmark/results/real-summary-no-llm.json`.
+
+**Coverage.** 18 of 25 sites gave results (45 pages). 7 were excluded:
+- robots.txt disallows crawling: 4. AccessAgent respects robots.txt, so these are not scanned.
+- start page answered HTTP 403 (bot protection): 2.
+- start page redirected to another host: 1. AccessAgent stays on the start site. The crawler did
+  not record this reason at the time; it does now (`off_site` skip).
+
+| | axe-core only | AccessAgent (axe + keyboard) |
+|---|---:|---:|
+| issues, median per site | 8.5 | 19.5 |
+| issues, total | 566 | 837 |
+
+- **Extra findings:** 271 issues came only from the keyboard agent, on 16 of 18 sites. By type:
+  focus not visible 208, focused element off screen 17, unreachable control 23, missing or broken
+  skip link 16, positive tabindex 6, focus trap 1. **These are not confirmed.** There is no ground
+  truth on real sites and no manual review of the keyboard findings yet. "Focus not visible" means
+  the agent saw no change in outline, border, shadow or colour on the focused element or its
+  parent; some sites may show focus in a way the agent does not detect.
+- **Fixes:** 252 rule-based fixes, 213 verified, 38 failed, 1 could not be checked (verification
+  rate 85%). All failures were focus fixes: an added outline does not help an element that is off
+  screen when focused. Most of these off-screen elements were links inside collapsed dropdown
+  menus. The real fix is to open the menu when focus enters it, which a per-element CSS patch
+  cannot do, so the verifier correctly marks these fixes failed.
+- **Time:** median 138 s per site for up to 3 pages, on a slow connection. No LLM calls.
+
+By category (only categories with at least 3 scanned sites; e-commerce had 1 of 4):
+
+| Category | Sites scanned | Median issues, axe only | Median issues, AccessAgent | Sites with keyboard-only findings |
+|---|---:|---:|---:|---:|
+| government | 3 of 5 | 0 | 5 | 3 |
+| news | 3 of 4 | 8 | 20 | 2 |
+| education | 4 of 5 | 25 | 46.5 | 4 |
+| NGO | 4 of 4 | 5 | 28.5 | 3 |
+| open source | 3 of 3 | 34 | 82 | 3 |
+
+**Caveat on code versions.** 13 of the 18 sites were scanned before the keyboard agent reported "off
+screen" as its own rule (`keyboard-focus-offscreen`); there these cases count under "focus not
+visible" and got an outline fix. Issue totals are the same either way. The LLM run will rescan all
+sites with one version.
 
 ### LLM budget plan (Gemini free tier)
 
@@ -220,6 +265,7 @@ To reduce cost further, use `--max-pages 2`, or `--fix` only in the no-LLM run.
 
 - [x] Full LLM run over all pages (done 2026-12-15 with `gemini-3.5-flash-lite`).
 - [ ] Optional: repeat the LLM run with `gemini-3.8-flash` when it is not overloaded, to compare models.
-- [ ] Confirm the site list in `benchmark/sites.txt`, then run the real-site comparison
-      (`benchmark/real_sites.py`, plan above). Report it in aggregate only.
+- [x] Real-site run without the LLM (2026-12-15, 18 of 25 sites).
+- [ ] Real-site LLM run (`real_sites.py --llm`, budget plan above). Report it in aggregate only.
+- [ ] Manual review of a sample of keyboard findings on real sites (focus not visible).
 - [ ] Manual review of a sample of LLM-reported issues on real sites to estimate false positives.

@@ -1,0 +1,166 @@
+{
+  "mode": "no-llm",
+  "overall": {
+    "sites": 25,
+    "sites_scanned": 18,
+    "sites_excluded": {
+      "start page did not load": 1,
+      "robots.txt disallows crawling": 4,
+      "start page refused (HTTP 403)": 2
+    },
+    "pages": 45,
+    "median_issues_axe_only": 8.5,
+    "median_issues_accessagent": 19.5,
+    "total_issues_axe_only": 566,
+    "total_issues_accessagent": 837,
+    "issues_only_from_vision_or_keyboard": 271,
+    "sites_with_extra_findings": 16,
+    "fixes": {
+      "verified": 213,
+      "failed": 38,
+      "unverifiable": 1,
+      "proposed": 0
+    },
+    "fix_verification_rate": 0.849,
+    "median_seconds_per_site": 137.9,
+    "llm_calls": 0
+  },
+  "by_category": {
+    "e-commerce": {
+      "sites": 4,
+      "sites_scanned": 1,
+      "sites_excluded": {
+        "robots.txt disallows crawling": 2,
+        "start page refused (HTTP 403)": 1
+      },
+      "pages": 3,
+      "median_issues_axe_only": 6,
+      "median_issues_accessagent": 12,
+      "total_issues_axe_only": 6,
+      "total_issues_accessagent": 12,
+      "issues_only_from_vision_or_keyboard": 6,
+      "sites_with_extra_findings": 1,
+      "fixes": {
+        "verified": 6,
+        "failed": 0,
+        "unverifiable": 0,
+        "proposed": 0
+      },
+      "fix_verification_rate": 1.0,
+      "median_seconds_per_site": 576.3,
+      "llm_calls": 0
+    },
+    "education": {
+      "sites": 5,
+      "sites_scanned": 4,
+      "sites_excluded": {
+        "robots.txt disallows crawling": 1
+      },
+      "pages": 9,
+      "median_issues_axe_only": 25.0,
+      "median_issues_accessagent": 46.5,
+      "total_issues_axe_only": 104,
+      "total_issues_accessagent": 199,
+      "issues_only_from_vision_or_keyboard": 95,
+      "sites_with_extra_findings": 4,
+      "fixes": {
+        "verified": 98,
+        "failed": 2,
+        "unverifiable": 0,
+        "proposed": 0
+      },
+      "fix_verification_rate": 0.98,
+      "median_seconds_per_site": 146.0,
+      "llm_calls": 0
+    },
+    "government": {
+      "sites": 5,
+      "sites_scanned": 3,
+      "sites_excluded": {
+        "start page did not load": 1,
+        "robots.txt disallows crawling": 1
+      },
+      "pages": 9,
+      "median_issues_axe_only": 0,
+      "median_issues_accessagent": 5,
+      "total_issues_axe_only": 6,
+      "total_issues_accessagent": 19,
+      "issues_only_from_vision_or_keyboard": 13,
+      "sites_with_extra_findings": 3,
+      "fixes": {
+        "verified": 6,
+        "failed": 5,
+        "unverifiable": 0,
+        "proposed": 0
+      },
+      "fix_verification_rate": 0.545,
+      "median_seconds_per_site": 96.4,
+      "llm_calls": 0
+    },
+    "news": {
+      "sites": 4,
+      "sites_scanned": 3,
+      "sites_excluded": {
+        "start page refused (HTTP 403)": 1
+      },
+      "pages": 7,
+      "median_issues_axe_only": 8,
+      "median_issues_accessagent": 20,
+      "total_issues_axe_only": 26,
+      "total_issues_accessagent": 43,
+      "issues_only_from_vision_or_keyboard": 17,
+      "sites_with_extra_findings": 2,
+      "fixes": {
+        "verified": 5,
+        "failed": 15,
+        "unverifiable": 1,
+        "proposed": 0
+      },
+      "fix_verification_rate": 0.25,
+      "median_seconds_per_site": 102.6,
+      "llm_calls": 0
+    },
+    "ngo": {
+      "sites": 4,
+      "sites_scanned": 4,
+      "sites_excluded": {},
+      "pages": 8,
+      "median_issues_axe_only": 5.0,
+      "median_issues_accessagent": 28.5,
+      "total_issues_axe_only": 20,
+      "total_issues_accessagent": 105,
+      "issues_only_from_vision_or_keyboard": 85,
+      "sites_with_extra_findings": 3,
+      "fixes": {
+        "verified": 55,
+        "failed": 16,
+        "unverifiable": 0,
+        "proposed": 0
+      },
+      "fix_verification_rate": 0.775,
+      "median_seconds_per_site": 194.8,
+      "llm_calls": 0
+    },
+    "open-source": {
+      "sites": 3,
+      "sites_scanned": 3,
+      "sites_excluded": {},
+      "pages": 9,
+      "median_issues_axe_only": 34,
+      "median_issues_accessagent": 82,
+      "total_issues_axe_only": 404,
+      "total_issues_accessagent": 459,
+      "issues_only_from_vision_or_keyboard": 55,
+      "sites_with_extra_findings": 3,
+      "fixes": {
+        "verified": 43,
+        "failed": 0,
+        "unverifiable": 0,
+        "proposed": 0
+      },
+      "fix_verification_rate": 1.0,
+      "median_seconds_per_site": 92.9,
+      "llm_calls": 0
+    }
+  }
+}

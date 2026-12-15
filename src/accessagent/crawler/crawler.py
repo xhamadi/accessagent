@@ -223,6 +223,8 @@ class Crawler:
             await page.close()
             if skip_reason == "not_html":
                 self._skip(target.url, "not_html", "content type")
+            elif skip_reason == "redirected off-site":
+                self._skip(target.url, "off_site", f"redirected to {final_url}")
             else:
                 logger.info("Skipping %s: %s", target.url, skip_reason)
             return None

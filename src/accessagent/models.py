@@ -150,7 +150,7 @@ class SkippedUrl(BaseModel):
     """A discovered URL that was deliberately not visited."""
 
     url: str
-    reason: Literal["robots_txt", "unsafe_url", "not_html", "max_pages", "time_limit"]
+    reason: Literal["robots_txt", "unsafe_url", "not_html", "max_pages", "time_limit", "off_site"]
     detail: str | None = None
 
 

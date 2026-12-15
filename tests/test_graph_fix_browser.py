@@ -196,3 +196,24 @@ async def test_correct_fix_is_verified(context: BrowserContext, site_server: Sit
         context, page_timeout_seconds=15, keyboard=KeyboardAgent(100), vision=None
     ).verify([fix], [issue])
     assert fix.status == "verified"
+
+
+async def test_offscreen_focus_gets_its_own_rule_and_a_working_fix(site_server) -> None:
+    """Regression: an outline cannot fix a link that is off screen when focused (real sites)."""
+    settings = make_test_settings().model_copy(update={"max_pages_per_scan": 1})
+    result = await run_scan(site_server.url("/offscreen.html"), settings, fix=True)
+    offscreen = [i for i in result.issues if i.rule_id == "keyboard-focus-offscreen"]
+    assert len(offscreen) == 1
+    assert "outside the visible area" in offscreen[0].description
+    fix = next(f for f in result.fixes if f.issue_id == offscreen[0].id)
+    assert fix.status == "verified", fix.verification_note
+    assert "position: fixed" in fix.fix_code
+
+
+async def test_start_page_redirected_off_site_is_recorded(site_server) -> None:
+    """Regression: a start page that redirects to another host left no trace in the result."""
+    settings = make_test_settings().model_copy(update={"max_pages_per_scan": 1})
+    result = await run_scan(site_server.url("/redirect-offsite"), settings)
+    skipped = [s for s in result.skipped if s.reason == "off_site"]
+    assert len(skipped) == 1
+    assert "localhost" in (skipped[0].detail or "")

@@ -230,12 +230,26 @@ def summarize_site(category: str, result) -> SiteRun:
     for issue in result.issues:
         by_source[issue.source] = by_source.get(issue.source, 0) + 1
     axe = axe_only(result.issues)
+    scanned = [p for p in result.pages if not p.error]
+    error = None
+    if not scanned:
+        if any(s.reason == "robots_txt" for s in result.skipped) and not result.pages:
+            error = "robots.txt disallows crawling"
+        elif any(s.reason == "off_site" for s in result.skipped) and not result.pages:
+            error = "start page redirected to another site"
+        elif result.pages and "timed out" in (result.pages[0].error or ""):
+            error = "start page timed out"
+        elif result.pages and (result.pages[0].error or "").startswith("HTTP "):
+            error = f"start page refused ({result.pages[0].error})"
+        else:
+            error = "start page did not load"
     return SiteRun(
         category=category,
         url=result.target_url,
         mode="llm" if "vision" in result.agents else "no-llm",
-        pages_scanned=len([p for p in result.pages if not p.error]),
+        pages_scanned=len(scanned),
         duration_seconds=result.duration_seconds,
+        error=error,
         axe_issues=len(axe),
         all_issues=len(result.issues),
         by_source=by_source,
@@ -265,9 +279,15 @@ def aggregate(runs: list[SiteRun]) -> dict[str, Any]:
             for status, count in run.fixes.items():
                 fixes[status] = fixes.get(status, 0) + count
         tested = fixes.get("verified", 0) + fixes.get("failed", 0)
+        excluded: dict[str, int] = {}
+        for run in group:
+            if run not in ok:
+                reason = run.error or "no pages scanned"
+                excluded[reason] = excluded.get(reason, 0) + 1
         return {
             "sites": len(group),
             "sites_scanned": len(ok),
+            "sites_excluded": excluded,
             "pages": sum(r.pages_scanned for r in ok),
             "median_issues_axe_only": _median([r.axe_issues for r in ok]),
             "median_issues_accessagent": _median([r.all_issues for r in ok]),

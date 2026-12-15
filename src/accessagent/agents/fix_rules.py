@@ -191,6 +191,25 @@ def fix_focus_visible(issue: Issue, _el: Element, _page: PageFacts) -> RuleFix |
     )
 
 
+def fix_focus_offscreen(issue: Issue, _el: Element, _page: PageFacts) -> RuleFix | None:
+    sel = issue.selector
+    css = (
+        f"{sel}:focus, {sel}:focus-visible {{ position: fixed !important; top: 0.5rem !important;"
+        " left: 0.5rem !important; right: auto !important; bottom: auto !important;"
+        " transform: none !important; clip: auto !important; clip-path: none !important;"
+        " width: auto !important; height: auto !important; overflow: visible !important;"
+        " z-index: 2147483647 !important; background: #ffffff !important;"
+        f" color: #1b1f24 !important; padding: 0.5rem 1rem !important; {FOCUS_CSS} }}"
+    )
+    return RuleFix(
+        ops=[PatchOp(op="add_css", css=css)],
+        explanation=(
+            "Show the element on screen while it has keyboard focus (a common pattern for skip "
+            "links), with a visible outline."
+        ),
+    )
+
+
 def fix_unreachable(issue: Issue, el: Element, _page: PageFacts) -> RuleFix | None:
     tabindex = el.get("attrs", {}).get("tabindex")
     if tabindex is not None and tabindex.strip().startswith("-"):
@@ -289,6 +308,7 @@ RULES: dict[str, Rule] = {
     "button-name": fix_name_from_title,
     "link-name": fix_name_from_title,
     "keyboard-focus-not-visible": fix_focus_visible,
+    "keyboard-focus-offscreen": fix_focus_offscreen,
     "keyboard-unreachable": fix_unreachable,
     "keyboard-positive-tabindex": fix_positive_tabindex,
     "tabindex": fix_positive_tabindex,

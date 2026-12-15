@@ -45,6 +45,7 @@ PAGE_LEVEL_KEYBOARD_RULES = {
     "keyboard-skip-link",
     "keyboard-focus-changes-context",
 }
+FOCUS_RULES = {"keyboard-focus-not-visible", "keyboard-focus-offscreen"}
 
 _AXE_RECHECK_JS = """
 async ([rule, selector]) => {
@@ -170,7 +171,9 @@ class Verifier:
             if issue.rule_id in PAGE_LEVEL_KEYBOARD_RULES:
                 still = issue.rule_id in remaining_rules
             else:
-                still = (issue.rule_id, issue.selector) in remaining
+                # Focus fixes must leave the element both on screen and visibly focused.
+                rules = FOCUS_RULES if issue.rule_id in FOCUS_RULES else {issue.rule_id}
+                still = any((rule, issue.selector) in remaining for rule in rules)
             if still:
                 _set(fix, "failed", "the keyboard agent still finds the problem")
             else:

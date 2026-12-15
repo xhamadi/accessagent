@@ -20,6 +20,8 @@ SITE_DIR = Path(__file__).parent / "fixtures" / "site"
 REDIRECTS = {
     "/old-page": "/moved-target.html",
     "/redirect-private": "http://10.255.255.1/admin",
+    # Another host name for the same server: counts as a different site.
+    "/redirect-offsite": "http://localhost:{port}/index.html",
 }
 
 
@@ -47,7 +49,8 @@ class _Handler(SimpleHTTPRequestHandler):
         self.server_state.requests.append((time.monotonic(), path))
         if path in REDIRECTS:
             self.send_response(302)
-            self.send_header("Location", REDIRECTS[path])
+            port = self.server.server_address[1]
+            self.send_header("Location", REDIRECTS[path].format(port=port))
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
