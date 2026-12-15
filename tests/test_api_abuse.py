@@ -1,0 +1,165 @@
+"""Abuse limits of the public web API: LLM budget, proxy headers, queue fairness."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from accessagent.api.app import create_app
+from accessagent.api.manager import RateLimiter
+from accessagent.models import LLMUsage
+from test_api import (
+    fake_result,
+    make_settings,
+    resolver_public,  # noqa: F401 - fixture used via usefixtures
+    wait_done,
+)
+
+pytestmark = pytest.mark.usefixtures("resolver_public")
+
+URL = {"url": "https://example.com"}
+
+
+class BudgetRunner:
+    """Fake scan that records the LLM limits it got and 'uses' some calls."""
+
+    def __init__(self, used: int | None = None) -> None:
+        self.used = used
+        self.calls: list[dict] = []
+
+    async def __call__(self, url, settings, scan_id, scan_dir, on_event, fix):
+        self.calls.append({"llm": settings.llm_enabled, "cap": settings.llm_max_calls_per_scan})
+        result = fake_result(url, scan_id)
+        if settings.llm_enabled:
+            used = settings.llm_max_calls_per_scan if self.used is None else self.used
+            result.llm = LLMUsage(provider="fake", calls=used)
+        else:
+            result.llm = None
+        return result
+
+
+def budget_client(tmp_path: Path, runner: BudgetRunner, **update) -> TestClient:
+    base = {
+        "llm_max_calls_per_scan": 10,
+        "api_llm_calls_per_day": 25,
+        "api_llm_calls_per_day_per_ip": 20,
+        "api_scans_per_hour_per_ip": 100,
+        "trust_proxy_headers": True,
+    }
+    return TestClient(create_app(make_settings(tmp_path, **(base | update)), runner=runner))
+
+
+def scan(client: TestClient, ip: str, **body) -> dict:
+    response = client.post("/api/scans", json=URL | body, headers={"X-Forwarded-For": ip})
+    assert response.status_code == 202, response.text
+    return wait_done(client, response.json()["id"])
+
+
+def test_one_ip_cannot_use_more_than_its_daily_llm_share(tmp_path: Path) -> None:
+    runner = BudgetRunner()
+    with budget_client(tmp_path, runner) as client:
+        scan(client, "203.0.113.1")
+        scan(client, "203.0.113.1")
+        third = scan(client, "203.0.113.1")
+    assert [c["llm"] for c in runner.calls] == [True, True, False]
+    assert third["scan"]["options"]["llm"] is False
+    assert "daily" in third["scan"]["options"]["llm_note"]
+
+
+def test_server_wide_daily_llm_budget_and_partial_cap(tmp_path: Path) -> None:
+    runner = BudgetRunner()
+    with budget_client(tmp_path, runner) as client:
+        scan(client, "203.0.113.1")
+        scan(client, "203.0.113.2")
+        scan(client, "203.0.113.3")  # only 5 calls left today
+        scan(client, "203.0.113.4")  # nothing left
+    assert [(c["llm"], c["cap"]) for c in runner.calls[2:]] == [(True, 5), (False, 0)]
+
+
+def test_unused_calls_are_returned_and_usage_survives_a_restart(tmp_path: Path) -> None:
+    runner = BudgetRunner(used=2)
+    with budget_client(tmp_path, runner) as client:
+        for _ in range(4):
+            scan(client, "203.0.113.1")  # 4 x 2 = 8 calls used, not 4 x 10
+        remaining = client.get("/api/config").json()["llm_calls_left_today"]
+    assert remaining == 17
+    with budget_client(tmp_path, runner) as client:
+        assert client.get("/api/config").json()["llm_calls_left_today"] == 17
+    assert all(c["llm"] for c in runner.calls)
+
+
+def test_spoofed_forwarded_for_does_not_dodge_the_ip_limit(tmp_path: Path) -> None:
+    runner = BudgetRunner()
+    with budget_client(tmp_path, runner, api_scans_per_hour_per_ip=2) as client:
+        for fake in ("1.1.1.1", "2.2.2.2"):
+            # The client writes the first entry; the trusted proxy appends the real address.
+            response = client.post(
+                "/api/scans", json=URL, headers={"X-Forwarded-For": f"{fake}, 203.0.113.9"}
+            )
+            assert response.status_code == 202
+            wait_done(client, response.json()["id"])
+        response = client.post(
+            "/api/scans", json=URL, headers={"X-Forwarded-For": "3.3.3.3, 203.0.113.9"}
+        )
+    assert response.status_code == 429
+
+
+def test_forwarded_for_is_ignored_without_a_trusted_proxy(tmp_path: Path) -> None:
+    runner = BudgetRunner()
+    with budget_client(
+        tmp_path, runner, trust_proxy_headers=False, api_scans_per_hour_per_ip=1
+    ) as client:
+        scan(client, "1.1.1.1")
+        response = client.post("/api/scans", json=URL, headers={"X-Forwarded-For": "2.2.2.2"})
+    assert response.status_code == 429
+
+
+class SlowRunner(BudgetRunner):
+    def __init__(self) -> None:
+        super().__init__()
+        import threading
+
+        self.release = threading.Event()
+
+    async def __call__(self, *args):
+        import asyncio
+
+        await asyncio.to_thread(self.release.wait, 30)
+        return await super().__call__(*args)
+
+
+def test_one_ip_cannot_fill_the_queue(tmp_path: Path) -> None:
+    runner = SlowRunner()
+    with budget_client(tmp_path, runner, api_max_queued_scans=5, api_max_queued_per_ip=2) as client:
+        headers = {"X-Forwarded-For": "203.0.113.1"}
+        codes = [client.post("/api/scans", json=URL, headers=headers).status_code for _ in range(3)]
+        other = client.post("/api/scans", json=URL, headers={"X-Forwarded-For": "203.0.113.2"})
+        runner.release.set()
+    assert codes == [202, 202, 429]
+    assert other.status_code == 202
+
+
+def test_rate_limiter_forgets_idle_clients() -> None:
+    now = [0.0]
+    limiter = RateLimiter(5, clock=lambda: now[0])
+    for n in range(100):
+        limiter.check(f"client-{n}")
+    now[0] = 4000
+    limiter.check("new")
+    assert len(limiter._hits) == 1
+
+
+def test_llm_option_is_ignored_when_the_server_disallows_it(tmp_path: Path) -> None:
+    runner = BudgetRunner()
+    with budget_client(tmp_path, runner, api_allow_llm=False) as client:
+        scan(client, "203.0.113.1", use_llm=True)
+    assert runner.calls == [{"llm": False, "cap": 0}]
+
+
+@pytest.mark.parametrize("pages", [0, 1001, -5])
+def test_out_of_range_page_counts_are_rejected(tmp_path: Path, pages: int) -> None:
+    with budget_client(tmp_path, BudgetRunner()) as client:
+        response = client.post("/api/scans", json=URL | {"max_pages": pages})
+    assert response.status_code == 422

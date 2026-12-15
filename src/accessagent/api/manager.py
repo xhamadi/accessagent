@@ -8,6 +8,7 @@ events are handed back to the server loop with ``call_soon_threadsafe``.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import time
 from collections import defaultdict, deque
@@ -82,15 +83,28 @@ class ScanEvents:
 
 
 class RateLimiter:
-    """Sliding one-hour window per client key."""
+    """Sliding one-hour window per client key. Idle clients are forgotten."""
+
+    WINDOW = 3600.0
+    PURGE_EVERY = 60.0
 
     def __init__(self, per_hour: int, clock: Callable[[], float] = time.monotonic) -> None:
         self.per_hour = per_hour
         self.clock = clock
         self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._last_purge = clock()
+
+    def _purge(self, now: float) -> None:
+        if now - self._last_purge < self.PURGE_EVERY:
+            return
+        self._last_purge = now
+        stale = [k for k, hits in self._hits.items() if not hits or now - hits[-1] > self.WINDOW]
+        for key in stale:
+            del self._hits[key]
 
     def check(self, key: str) -> None:
         now = self.clock()
+        self._purge(now)
         hits = self._hits[key]
         while hits and now - hits[0] > 3600:
             hits.popleft()
@@ -115,7 +129,9 @@ class ScanManager:
         self.runner = runner
         self.limiter = RateLimiter(settings.api_scans_per_hour_per_ip)
         self.events: dict[str, ScanEvents] = {}
-        self._active: set[str] = set()
+        self._active: dict[str, str] = {}  # scan id -> client key
+        # LLM calls promised to scans that are still running: (client, calls) per scan id.
+        self._reserved: dict[str, tuple[str, int]] = {}
         self._tasks: set[asyncio.Task] = set()
         self._semaphore = asyncio.Semaphore(settings.api_max_concurrent_scans)
 
@@ -142,20 +158,68 @@ class ScanManager:
             raise ScanRejectedError(f"This address cannot be scanned: {exc}") from exc
         if len(self._active) >= self.settings.api_max_queued_scans:
             raise RateLimitedError("The server is busy. Try again in a few minutes.", 60)
+        mine = sum(1 for owner in self._active.values() if owner == client)
+        if mine >= self.settings.api_max_queued_per_ip:
+            raise RateLimitedError(
+                "You already have scans waiting or running. Try again when they finish.", 30
+            )
         self.limiter.check(client)
 
         # Server-side limits: the client can only ask for less, never for more.
         pages = min(max_pages or self.settings.max_pages_per_scan, self.settings.max_pages_per_scan)
-        llm = use_llm and self.settings.api_allow_llm and self.settings.llm_enabled
-        options = {"max_pages": pages, "fix": fix, "llm": llm}
+        options: dict[str, Any] = {"max_pages": pages, "fix": fix, "llm": False, "llm_calls": 0}
+        if use_llm and self.settings.api_allow_llm and self.settings.llm_enabled:
+            calls, note = self._llm_allowance(client)
+            options |= {"llm": calls > 0, "llm_calls": calls}
+            if note:
+                options["llm_note"] = note
         scan_id = new_scan_id()
         record = self.store.create(scan_id, start_url, options)
         self.events[scan_id] = ScanEvents()
-        self._active.add(scan_id)
+        self._active[scan_id] = client
+        if options["llm_calls"]:
+            self._reserved[scan_id] = (client_hash(client), options["llm_calls"])
         task = asyncio.create_task(self._run(scan_id, start_url, options))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
         return record
+
+    def _llm_allowance(self, client: str) -> tuple[int, str | None]:
+        """LLM calls this scan may use, within the daily budgets (server-wide and per IP)."""
+        today = _today()
+        key = client_hash(client)
+        reserved_all = sum(calls for _, calls in self._reserved.values())
+        reserved_mine = sum(calls for owner, calls in self._reserved.values() if owner == key)
+        left_all = self.settings.api_llm_calls_per_day - self.store.llm_calls(today) - reserved_all
+        left_mine = (
+            self.settings.api_llm_calls_per_day_per_ip
+            - self.store.llm_calls(today, key)
+            - reserved_mine
+        )
+        calls = max(0, min(self.settings.llm_max_calls_per_scan, left_all, left_mine))
+        if calls > 0:
+            return calls, None
+        who = "your" if left_mine <= 0 < left_all else "this server's"
+        return (
+            0,
+            f"The vision AI's daily budget ({who} share) is used up; this scan runs without it.",
+        )
+
+    def llm_calls_left_today(self) -> int:
+        """LLM calls the web app may still use today (all users together)."""
+        reserved = sum(calls for _, calls in self._reserved.values())
+        used = self.store.llm_calls(_today())
+        return max(0, self.settings.api_llm_calls_per_day - used - reserved)
+
+    def _settle_llm(self, scan_id: str, result: ScanResult | None) -> None:
+        """Replace the reservation by the calls the scan really made."""
+        reservation = self._reserved.pop(scan_id, None)
+        if reservation is None:
+            return
+        key, reserved = reservation
+        # A failed scan's usage is unknown: count the whole reservation to stay on the safe side.
+        used = reserved if result is None else (result.llm.calls if result.llm else 0)
+        self.store.add_llm_calls(_today(), key, min(used, reserved))
 
     async def _run(self, scan_id: str, url: str, options: dict[str, Any]) -> None:
         loop = asyncio.get_running_loop()
@@ -165,8 +229,13 @@ class ScanManager:
             loop.call_soon_threadsafe(log.add, event)
 
         settings = self.settings.model_copy(
-            update={"max_pages_per_scan": options["max_pages"], "llm_enabled": options["llm"]}
+            update={
+                "max_pages_per_scan": options["max_pages"],
+                "llm_enabled": options["llm"],
+                "llm_max_calls_per_scan": options["llm_calls"],
+            }
         )
+        result: ScanResult | None = None
         scan_dir = self.scan_dir(scan_id)
         try:
             async with self._semaphore:
@@ -199,7 +268,11 @@ class ScanManager:
         finally:
             log.finished = True
             log.changed.set()
-            self._active.discard(scan_id)
+            self._active.pop(scan_id, None)
+            try:
+                self._settle_llm(scan_id, result)
+            except Exception:  # never let bookkeeping crash the server
+                logger.exception("Could not record LLM usage for scan %s", scan_id)
             self._forget_old_events()
 
     def _hard_timeout(self) -> float:
@@ -242,6 +315,15 @@ def _run_in_thread(
     return asyncio.run(
         asyncio.wait_for(runner(url, settings, scan_id, scan_dir, on_event, fix), timeout)
     )
+
+
+def client_hash(client: str) -> str:
+    """Pseudonymous key for a client IP, so the usage table holds no raw addresses."""
+    return hashlib.sha256(f"accessagent-llm:{client}".encode()).hexdigest()[:16]
+
+
+def _today() -> str:
+    return datetime.now(UTC).date().isoformat()
 
 
 def _public_error(exc: BaseException) -> str:

@@ -246,3 +246,17 @@ web UI, use `accessagent serve --allow-localhost`.
 - Not covered here: total memory of the browser process; that is a container limit (Phase 7).
 - Tests: `test_browser_sandbox.py` (hostile page `sandbox.html`, popups, permissions, WebRTC).
   278 passed (2 live deselected), ruff clean.
+
+### Phase 6, part 6 - Abuse limits
+- Checked: per-IP hourly limit, global queue and concurrency limit, server-side page/time caps,
+  `API_ALLOW_LLM` all work (existing and new tests).
+- **Fixed: one user could use up the whole Gemini quota** (10 scans/hour x 60 calls). New daily
+  LLM budgets: `API_LLM_CALLS_PER_DAY=500` for the web app and `API_LLM_CALLS_PER_DAY_PER_IP=100`.
+  Scans reserve calls up front, unused calls are returned, usage persists in SQLite (IPs are
+  stored only as a hash). When a budget is used up, the scan runs without the vision AI and the
+  scan page says so. `/api/config` shows `llm_calls_left_today`.
+- **Fixed: spoofable `X-Forwarded-For`.** With `TRUST_PROXY_HEADERS=true` the first entry, which
+  the client writes, was used; now the last entry (added by the proxy) is used.
+- **Fixed: one IP could fill the shared queue.** New `API_MAX_QUEUED_PER_IP=2`.
+- The rate limiter now forgets idle clients (memory could grow with many IPs).
+- Tests: `tests/test_api_abuse.py` (10 tests). 289 passed (2 live deselected), ruff clean.

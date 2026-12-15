@@ -50,9 +50,12 @@ class ScanView(BaseModel):
 
 def client_key(request: Request, settings: Settings) -> str:
     if settings.trust_proxy_headers:
+        # The client controls everything before the last entry; the trusted proxy appends the
+        # address it actually saw, so only the last entry can be trusted.
         forwarded = request.headers.get("x-forwarded-for", "")
-        if forwarded:
-            return forwarded.split(",")[0].strip()
+        last = forwarded.split(",")[-1].strip()
+        if last:
+            return last
     return request.client.host if request.client else "unknown"
 
 
@@ -115,6 +118,7 @@ def create_app(settings: Settings | None = None, *, runner: ScanRunner = default
             "max_pages": settings.max_pages_per_scan,
             "llm_available": settings.api_allow_llm and settings.llm_enabled,
             "scans_per_hour": settings.api_scans_per_hour_per_ip,
+            "llm_calls_left_today": manager().llm_calls_left_today(),
         }
 
     @app.post("/api/scans", status_code=202)

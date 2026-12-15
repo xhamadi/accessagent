@@ -29,6 +29,12 @@ CREATE TABLE IF NOT EXISTS scans (
     error TEXT
 );
 CREATE INDEX IF NOT EXISTS scans_created ON scans (created_at DESC);
+CREATE TABLE IF NOT EXISTS llm_usage (
+    day TEXT NOT NULL,
+    client TEXT NOT NULL,
+    calls INTEGER NOT NULL,
+    PRIMARY KEY (day, client)
+);
 """
 
 Status = str  # queued | running | done | failed
@@ -74,6 +80,27 @@ class ScanStore:
                 db.commit()
             finally:
                 db.close()
+
+    def add_llm_calls(self, day: str, client: str, calls: int) -> None:
+        """Count LLM calls a client (pseudonymised key) used on ``day``."""
+        if calls <= 0:
+            return
+        with self._connect() as db:
+            db.execute(
+                "INSERT INTO llm_usage (day, client, calls) VALUES (?, ?, ?) "
+                "ON CONFLICT (day, client) DO UPDATE SET calls = calls + excluded.calls",
+                (day, client, calls),
+            )
+
+    def llm_calls(self, day: str, client: str | None = None) -> int:
+        """LLM calls used on ``day``, by everyone or by one client."""
+        query = "SELECT COALESCE(SUM(calls), 0) FROM llm_usage WHERE day = ?"
+        params: tuple[str, ...] = (day,)
+        if client is not None:
+            query += " AND client = ?"
+            params = (day, client)
+        with self._connect() as db:
+            return int(db.execute(query, params).fetchone()[0])
 
     def create(self, scan_id: str, url: str, options: dict[str, Any]) -> ScanRecord:
         record = ScanRecord(

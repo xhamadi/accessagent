@@ -108,10 +108,18 @@ class Settings(BaseSettings):
     api_max_concurrent_scans: int = Field(default=1, ge=1, le=8)
     api_max_queued_scans: int = Field(default=5, ge=1, le=100)
     api_scans_per_hour_per_ip: int = Field(default=10, ge=1, le=1000)
+    api_max_queued_per_ip: int = Field(default=2, ge=1, le=100)
+    api_llm_calls_per_day: int = Field(
+        default=500, ge=0, le=100_000, description="LLM calls all web users may use per day."
+    )
+    api_llm_calls_per_day_per_ip: int = Field(
+        default=100, ge=0, le=100_000, description="LLM calls one client IP may use per day."
+    )
     api_allow_llm: bool = Field(default=True, description="Let web users enable the vision AI.")
     trust_proxy_headers: bool = Field(
         default=False,
-        description="Use X-Forwarded-For for the client IP (only behind a trusted proxy).",
+        description="Use the last X-Forwarded-For entry (added by the trusted proxy) as the "
+        "client IP. Only behind exactly one trusted reverse proxy.",
     )
 
     log_level: str = "INFO"

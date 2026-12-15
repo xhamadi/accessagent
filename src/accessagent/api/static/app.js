@@ -179,6 +179,7 @@ async function openScan(scanId) {
   }
   document.getElementById('scan-title').textContent = 'Scan';
   document.getElementById('scan-target').textContent = view.scan.url;
+  document.getElementById('scan-note').textContent = view.scan.options.llm_note || '';
   if (view.scan.status === 'done') { finishScan(scanId, view); return; }
   if (view.scan.status === 'failed') { setStatus(`The scan failed: ${view.scan.error || 'unknown error'}`); return; }
   followScan(scanId);
