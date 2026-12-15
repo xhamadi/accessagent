@@ -158,13 +158,16 @@ part of the threat model.
 - `SECURITY.md`: supported versions, how to report a vulnerability, threat model summary,
   known residual risks (e.g. DNS rebinding).
 
+Also done: `docs/THREAT_MODEL.md`, SSRF hardening of every browser request (WebSockets, IPv6
+embeddings, IP number forms), scanner browser sandbox (downloads, popups, WebRTC, caps).
+
 **Definition of done**
-- [ ] Prompt-injection fixtures do not change agent behaviour or report content beyond the issue itself
-- [ ] XSS payloads in scanned pages are rendered inert in report and UI (tests)
-- [ ] Rate limiting tested
-- [ ] `pip-audit` clean or findings documented
+- [x] Prompt-injection fixtures do not change agent behaviour or report content beyond the issue itself (axe/keyboard unaffected; vision can still be fooled: documented residual risk)
+- [x] XSS payloads in scanned pages are rendered inert in report and UI (tests)
+- [x] Rate limiting tested (plus per-IP queue limit and daily LLM budgets)
+- [x] `pip-audit` clean or findings documented
 - [ ] Independent review done, findings fixed or documented
-- [ ] `SECURITY.md` published
+- [x] `SECURITY.md` published
 
 ---
 

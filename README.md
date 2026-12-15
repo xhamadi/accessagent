@@ -93,6 +93,14 @@ the `timings` in every result in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 Tests never call a real LLM. One optional live test checks the configured provider:
 `.\.venv\Scripts\python.exe -m pytest -m live`.
 
+## Security
+
+AccessAgent treats every scanned website and every LLM answer as untrusted: SSRF protection on
+every browser request, a sandboxed scanner browser, prompt-injection-aware prompts, escaped
+output and rate limits with a daily LLM budget. How to report a vulnerability and the security
+design are in [SECURITY.md](SECURITY.md); the full analysis is in
+[docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+
 ## License
 
 [MIT](LICENSE)

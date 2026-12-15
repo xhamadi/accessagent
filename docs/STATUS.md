@@ -1,5 +1,52 @@
 # Status log
 
+## Summary of Phase 6, security hardening (2026-12-16)
+
+**Finished:** all eight parts; each was tested and committed separately.
+1. **Threat model**: `docs/THREAT_MODEL.md` (malicious site, abusive user, secrets, dependencies).
+2. **Prompt injection**: page data only in escaped JSON blocks, comments stripped, pages that
+   address the AI flagged in the report. Adversarial page + tests; live Gemini check passed.
+3. **XSS**: end-to-end test through the real web API and a real browser (report, JSON, history,
+   UI). No bug found; the test was proven to fail if escaping is removed.
+4. **SSRF**, three real gaps fixed: **WebSockets bypassed the browser guard**; IPv6 literals
+   hiding internal IPv4 (NAT64, 6to4, IPv4-compatible) and site-local IPv6 were allowed;
+   IPv4 number tricks were refused only by luck of the Windows resolver. Non-http schemes are
+   now blocked in the browser too.
+5. **Browser sandbox**: no downloads, popups or WebRTC; permissions denied; caps on requests,
+   response size and total download per scan; JS heap limit.
+6. **Abuse**, three real gaps fixed: **one user could use up the whole Gemini quota** (now daily
+   budgets for the app and per IP, persisted); spoofable `X-Forwarded-For`; one IP could fill
+   the queue.
+7. **pip-audit**: runtime dependencies clean; the venv's old `setuptools` upgraded.
+8. **SECURITY.md** written and linked from the README.
+
+Tests: 289 passed (2 live tests deselected), ruff clean. Commits: `f5d654a`, `b6c53bb`,
+`6501cc2`, `c426c95`, `df3c67d`, `90a1233` and the final part 7/8 commit.
+
+**Real-site LLM benchmark, day 1** (ran in the background, untouched): stopped as planned at
+132 of 150 calls, 16 of 25 sites processed. Continue tomorrow with the same command.
+
+## Needs Hammad (updated 2026-12-16)
+
+- **Real-site LLM run, day 2 and 3**: once a day,
+  `$env:GEMINI_VISION_MODEL="gemini-3.5-flash-lite"; .\.venv\Scripts\python.exe benchmark\real_sites.py --llm --fix --daily-budget 150 --page-timeout 90`
+  (the model override keeps all LLM results on one model, as in the seeded benchmark). Then
+  `real_sites.py --summarize` and I write up the aggregate results.
+- **Independent security review** (Phase 6 plan): should be a fresh Claude Code session with no
+  shared context, reviewing `docs/` and the code for SSRF, injection, XSS, DoS and secrets.
+  Not done here on purpose, because I wrote the code. Start it when you want.
+- **When the repo goes on GitHub**: enable *Private vulnerability reporting* (Settings ->
+  Security), which `SECURITY.md` points to.
+- **New optional settings** in `.env.example` (defaults apply if you do nothing):
+  `API_LLM_CALLS_PER_DAY`, `API_LLM_CALLS_PER_DAY_PER_IP`, `API_MAX_QUEUED_PER_IP`,
+  `MAX_REQUESTS_PER_SCAN`, `MAX_RESPONSE_MB`, `MAX_SCAN_MB`, `BROWSER_JS_HEAP_MB`.
+- **Manual review** of a sample of keyboard findings on real sites (are the "focus not visible"
+  findings real?).
+- **Optional:** repeat the seeded LLM benchmark with `gemini-3.8-flash` when it is not
+  overloaded, to compare models.
+- **Groq and Ollama providers** are unit-tested with fakes only, not live.
+- **Docker Desktop** is not installed; it is needed from Phase 7 (ask before installing).
+
 ## Summary of day 2 (2026-12-15, daytime)
 
 **Finished:** all four tasks.
@@ -27,19 +74,6 @@ final Task 2/3 commit.
 in robots.txt, 2 answer 403, 1 redirects to another host). Median issues per site: axe-core
 8.5, AccessAgent 19.5; 271 extra keyboard findings, not yet reviewed by hand. 213 of 252
 rule-based fixes verified (85%). Reported in aggregate in `docs/EVALUATION.md`.
-
-## Needs Hammad (updated 2026-12-15)
-
-- **`.env` lines to check** (I cannot read `.env`): add
-  `GEMINI_FALLBACK_VISION_MODEL=gemini-3.5-flash-lite`. If your `.env` still has the old
-  `LLM_TIMEOUT_SECONDS=90` or `LLM_MAX_RETRIES=3`, change them to 45 and 2 (or delete them).
-  These two settings made one page take 232 s.
-- **Real-site LLM run** (about 3 days at 150 calls/day): `.\.venv\Scripts\python.exe benchmark\real_sites.py --llm --fix --daily-budget 150`, once a day.
-- **Manual review** of a sample of keyboard findings on real sites (are the "focus not visible" findings real?).
-- **Optional:** repeat the seeded LLM benchmark with `gemini-3.8-flash` when it is not
-  overloaded, to compare models.
-- **Groq and Ollama providers** are unit-tested with fakes only, not live.
-- **Docker Desktop** is not installed; it is needed from Phase 7 (ask before installing).
 
 ## Summary of the night run (2026-12-14/15)
 
@@ -260,3 +294,16 @@ web UI, use `accessagent serve --allow-localhost`.
 - **Fixed: one IP could fill the shared queue.** New `API_MAX_QUEUED_PER_IP=2`.
 - The rate limiter now forgets idle clients (memory could grow with many IPs).
 - Tests: `tests/test_api_abuse.py` (10 tests). 289 passed (2 live deselected), ruff clean.
+
+### Phase 6, part 7 - Dependency audit
+- Installed `pip-audit` 2.10.1 (added to the `dev` extras). Runtime dependencies: no known
+  vulnerabilities. Only finding: the venv's `setuptools` 65.5.0 (5 advisories; a packaging tool
+  that AccessAgent does not use at runtime; the build backend is hatchling). Upgraded to 84.2.1;
+  the audit is now clean. Not covered by pip-audit: axe-core JavaScript and the browser.
+
+### Phase 6, part 8 - SECURITY.md
+- `SECURITY.md`: supported versions, private reporting through GitHub, scope, security design
+  table, residual risks (DNS rebinding, vision prompt injection, browser zero-days, public
+  history, IP-based limits). Linked from the README ("Security" section). PLAN.md Phase 6
+  checklist updated; only the independent review is still open.
+- Tests: 289 passed (2 live deselected), ruff clean.

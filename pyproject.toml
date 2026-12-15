@@ -39,6 +39,7 @@ dev = [
     "pytest>=9.2",
     "pytest-asyncio>=1.5",
     "ruff>=0.17",
+    "pip-audit>=2.10",
 ]
 
 [project.scripts]

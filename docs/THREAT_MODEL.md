@@ -75,7 +75,7 @@ because it is derived from that content. Requests to the API are untrusted too.
 
 | # | Risk | Handling | Status |
 |---|------|----------|--------|
-| 4.1 | Known CVEs in Python packages | `pip-audit` (part 7); findings fixed or documented in `SECURITY.md`; run in CI from Phase 7. | -> part 7 |
+| 4.1 | Known CVEs in Python packages | `pip-audit` (dev dependency). Run on 2026-12-16: runtime dependencies clean; the venv's `setuptools` 65.5.0 (5 advisories, packaging tool only) was upgraded to 84.2.1. Documented in `SECURITY.md`; to run in CI from Phase 7. pip-audit does not cover the vendored axe-core JavaScript or the browser. | handled |
 | 4.2 | Browser engine vulnerabilities (a hostile page exploiting Chromium) | Use a current browser; run the browser headless in a container as a non-root user without secrets in its environment (Phase 7). | accepted |
 | 4.3 | Supply chain (typosquatting, compromised package) | Small dependency set, well-known packages only, versions pinned in the lock step of Phase 7. | partly |
 
