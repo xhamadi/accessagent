@@ -178,3 +178,11 @@ web UI, use `accessagent serve --allow-localhost`.
 - Off-screen fixes still fail for links in collapsed dropdown menus (the menu must open on
   focus); the verifier reports them as failed, which is correct.
 - Tests: 219 passed (1 live deselected), ruff clean.
+
+### Phase 6, part 1 - Threat model
+- `docs/THREAT_MODEL.md`: assets, trust boundaries, and attacks in four groups (malicious website,
+  abusive web user, leaked secrets, vulnerable dependencies), each with its control and status.
+- Gaps found while writing it, fixed in later parts: WebSockets and non-http schemes bypass the
+  browser request guard; WebRTC; no daily LLM budget for web users; `X-Forwarded-For` used the
+  client-supplied entry; no limits on requests, response size, popups or downloads.
+- Docs only. Tests: unit tests (no browser) pass, ruff clean.
