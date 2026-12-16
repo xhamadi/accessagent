@@ -6,10 +6,12 @@ installed browser such as Edge) is always taken from settings.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass, field
 from urllib.parse import urljoin
 
+import httpx
 from playwright.async_api import (
     Browser,
     BrowserContext,
@@ -31,6 +33,34 @@ WEBSOCKET_SCHEMES = {"ws": "http", "wss": "https"}
 # Audio and video are not needed for the audit and can be very large.
 SKIPPED_RESOURCE_TYPES = {"media"}
 MB = 1024 * 1024
+# Requests the guard downloads at the same time (each holds at most one capped body).
+MAX_IN_FLIGHT = 8
+# Request headers the guard does not forward: hop-by-hop, set by httpx, or HTTP/2 pseudo.
+_DROP_REQUEST_HEADERS = {
+    "connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te",
+    "trailer", "host", "content-length", "accept-encoding",
+}  # fmt: skip
+# Response headers that no longer apply: httpx has already decoded and de-chunked the body.
+_DROP_RESPONSE_HEADERS = {
+    "connection", "keep-alive", "transfer-encoding", "content-encoding", "content-length",
+}  # fmt: skip
+
+
+class _Refused(Exception):
+    """A response the guard will not pass to the browser (reason = a ``SKIP_LABELS`` key)."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+class _RedirectBlocked(Exception):
+    """A redirect to a URL the safety check refuses."""
+
+    def __init__(self, target: str, reason: str) -> None:
+        super().__init__(reason)
+        self.target = target
+        self.reason = reason
 
 
 def browser_args(settings: Settings) -> list[str]:
@@ -165,6 +195,20 @@ SKIP_LABELS = {
 }
 
 
+def _response_headers(headers: httpx.Headers) -> dict[str, str]:
+    """Headers for ``route.fulfill``: repeated headers joined, Set-Cookie kept one per line."""
+    out: dict[str, str] = {}
+    for name, value in headers.multi_items():
+        key = name.lower()
+        if key in _DROP_RESPONSE_HEADERS:
+            continue
+        if key in out:
+            out[key] += ("\n" if key == "set-cookie" else ", ") + value
+        else:
+            out[key] = value
+    return out
+
+
 class RequestGuard:
     """Blocks browser requests to unsafe URLs, including every hop of a redirect chain.
 
@@ -183,6 +227,18 @@ class RequestGuard:
         self.limits = limits or GuardLimits()
         self.blocked: list[str] = []
         self.stats = GuardStats()
+        # The guard downloads every response itself, streamed, so the size caps stop the
+        # transfer (Playwright's ``route.fetch`` would buffer the whole body first).
+        self._client = httpx.AsyncClient(
+            follow_redirects=False,
+            trust_env=False,
+            timeout=httpx.Timeout(timeout_ms / 1000),
+        )
+        self._in_flight = asyncio.Semaphore(MAX_IN_FLIGHT)
+
+    async def close(self) -> None:
+        """Close the guard's HTTP client (after the browser context is closed)."""
+        await self._client.aclose()
 
     async def install(self, context: BrowserContext) -> None:
         await context.route("**/*", self._handle)
@@ -232,34 +288,69 @@ class RequestGuard:
             await route.abort("blockedbyclient")
             return
         try:
-            response = await route.fetch(max_redirects=0, timeout=self.timeout_ms)
-        except Error as exc:
-            logger.debug("Request failed: %s (%s)", url, exc.message)
+            async with self._in_flight:
+                # A whole-response deadline: httpx's timeout is per read, so a server that
+                # sends one byte at a time could otherwise hold a download slot for ever.
+                status, headers, body = await asyncio.wait_for(
+                    self._fetch(route), self.timeout_ms / 1000
+                )
+        except _Refused as refused:
+            stats.skip(refused.reason)
+            await route.abort("blockedbyclient")
+            return
+        except _RedirectBlocked as exc:
+            await self._block(route, exc.target, exc.reason)
+            return
+        except (httpx.HTTPError, httpx.InvalidURL, TimeoutError) as exc:
+            logger.debug("Request failed: %s (%s)", url, type(exc).__name__)
             await route.abort("failed")
             return
-        if 300 <= response.status < 400:
-            location = response.headers.get("location")
-            if location:
-                target = urljoin(url, location)
+        await route.fulfill(status=status, headers=headers, body=body)
+
+    async def _fetch(self, route: Route) -> tuple[int, dict[str, str], bytes]:
+        """Download one request's response, streamed and capped. Redirects are not followed.
+
+        Raises :class:`_Refused` for downloads and responses over a size limit (the transfer
+        stops there), and :class:`_RedirectBlocked` for a redirect to an unsafe URL.
+        """
+        request = route.request
+        sent = {
+            name: value
+            for name, value in (await request.all_headers()).items()
+            if not name.startswith(":") and name.lower() not in _DROP_REQUEST_HEADERS
+        }
+        sent["accept-encoding"] = "gzip, deflate"  # what httpx can decode
+        stats, limits = self.stats, self.limits
+        outgoing = self._client.build_request(
+            request.method, request.url, headers=sent, content=request.post_data_buffer
+        )
+        response = await self._client.send(outgoing, stream=True)
+        try:
+            if 300 <= response.status_code < 400 and "location" in response.headers:
+                target = urljoin(request.url, response.headers["location"])
                 try:
                     await self.checker.check_async(target)
                 except UnsafeUrlError as exc:
-                    await self._block(route, target, str(exc))
-                    return
-        if response.headers.get("content-disposition", "").lower().startswith("attachment"):
-            stats.skip("download")
-            await route.abort("blockedbyclient")
-            return
-        try:
-            size = len(await response.body())
-        except Error:
+                    raise _RedirectBlocked(target, str(exc)) from exc
+            disposition = response.headers.get("content-disposition", "")
+            if disposition.lower().startswith("attachment"):
+                raise _Refused("download")
+            declared = response.headers.get("content-length", "")
+            if declared.isdigit() and int(declared) > limits.max_response_bytes:
+                raise _Refused("too_large")
+            chunks: list[bytes] = []
             size = 0
-        stats.bytes += size
-        if size > limits.max_response_bytes:
-            stats.skip("too_large")
-            await route.abort("blockedbyclient")
-            return
-        await route.fulfill(response=response)
+            async for chunk in response.aiter_bytes():
+                size += len(chunk)
+                stats.bytes += len(chunk)
+                if size > limits.max_response_bytes:
+                    raise _Refused("too_large")
+                if stats.bytes > limits.max_total_bytes:
+                    raise _Refused("byte_limit")
+                chunks.append(chunk)
+        finally:
+            await response.aclose()
+        return response.status_code, _response_headers(response.headers), b"".join(chunks)
 
     async def _handle_websocket(self, ws: WebSocketRoute) -> None:
         url = ws.url

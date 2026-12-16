@@ -149,6 +149,7 @@ async def open_session(
     ):
         with timings.measure("browser_start"):
             browser = await launch_browser(playwright, settings)
+        guard: RequestGuard | None = None
         try:
             with timings.measure("browser_start"):
                 context = await new_context(browser, settings)
@@ -176,3 +177,5 @@ async def open_session(
             await agents.close()
         finally:
             await browser.close()
+            if guard is not None:
+                await guard.close()
