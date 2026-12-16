@@ -223,10 +223,20 @@ def candidate_priority(kind: str, data: dict[str, Any]) -> int:
     return 0
 
 
+CANDIDATE_ID = re.compile(r"e\d{1,6}")
+
+
 def select_candidates(raw: list[dict[str, Any]], limit: int) -> list[Candidate]:
     """Rank raw candidates from the page and keep the ``limit`` most suspicious ones."""
     ranked: list[Candidate] = []
+    seen: set[str] = set()
     for item in raw:
+        # IDs come from page JavaScript. They become file names and dictionary keys, so only
+        # our own format is accepted, and only once.
+        element_id = str(item.get("id", ""))
+        if not CANDIDATE_ID.fullmatch(element_id) or element_id in seen:
+            continue
+        seen.add(element_id)
         kind = item.get("kind")
         if kind not in KINDS:
             continue
@@ -237,7 +247,7 @@ def select_candidates(raw: list[dict[str, Any]], limit: int) -> list[Candidate]:
         b = item.get("box") or {}
         ranked.append(
             Candidate(
-                id=str(item["id"]),
+                id=element_id,
                 kind=kind,
                 selector=str(item.get("selector", "")),
                 html=str(item.get("html", "")),
@@ -523,8 +533,16 @@ class VisionAuditor:
     def _save_evidence(self, image: ImageInput, page_index: int, element_id: str) -> str | None:
         if self.evidence_dir is None:
             return None
+        if not CANDIDATE_ID.fullmatch(element_id):
+            return None
         self.evidence_dir.mkdir(parents=True, exist_ok=True)
         path = self.evidence_dir / f"{page_index:03d}-{element_id}.jpg"
-        path.write_bytes(image.data)
+        if not path.resolve().is_relative_to(self.evidence_dir.resolve()):
+            return None
+        try:
+            path.write_bytes(image.data)
+        except OSError as exc:
+            logger.warning("Could not save vision evidence %s: %s", path.name, exc)
+            return None
         shown = path.relative_to(self.evidence_base) if self.evidence_base else path
         return shown.as_posix()

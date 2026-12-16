@@ -19,6 +19,7 @@ from accessagent.agents.vision_auditor import (
     select_candidates,
 )
 from accessagent.config import Settings
+from accessagent.llm.base import ImageInput
 from fakes import elements_in
 
 
@@ -143,3 +144,26 @@ def test_timings_accumulate_per_step() -> None:
     snapshot = timings.snapshot()
     assert snapshot["axe"] == 3.0
     assert list(snapshot) == ["axe", "vision"]
+
+
+def test_page_supplied_candidate_ids_are_validated() -> None:
+    """Regression (security review finding 5): IDs from the page became file names."""
+    base = {"kind": "image", "alt": "IMG_0001.jpg", "box": {"x": 0, "y": 0, "w": 50, "h": 50}}
+    items = [
+        {**base, "id": "../../../../pwned"},
+        {**base, "id": "e1"},
+        {**base, "id": "e1"},  # a duplicate would let one verdict overwrite another
+        {**base, "id": "e2\\..\\x"},
+        {**base, "id": "e3"},
+    ]
+    assert [c.id for c in select_candidates(items, limit=10)] == ["e1", "e3"]
+
+
+def test_evidence_is_only_written_inside_the_evidence_folder(tmp_path) -> None:
+    auditor = VisionAuditor.__new__(VisionAuditor)
+    auditor.evidence_dir = tmp_path / "scan" / "vision"
+    auditor.evidence_base = tmp_path / "scan"
+    image = ImageInput(data=b"\xff\xd8 jpeg")
+    assert auditor._save_evidence(image, 1, "../../../../pwned") is None
+    assert auditor._save_evidence(image, 1, "e7") == "vision/001-e7.jpg"
+    assert sorted(p.name for p in tmp_path.rglob("*.jpg")) == ["001-e7.jpg"]
