@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import gzip
+import io
+import tracemalloc
 
 import httpx
 import pytest
 
 from accessagent.crawler.fetch import FetchError, safe_get
 from accessagent.crawler.robots import RobotsPolicy, load_robots, robots_url_for
-from accessagent.crawler.sitemap import parse_sitemap
+from accessagent.crawler.sitemap import SITEMAP_MAX_BYTES, gunzip_capped, parse_sitemap
 from accessagent.crawler.url_safety import UrlSafetyChecker
 from accessagent.crawler.urls import has_non_html_extension, is_same_site, normalize_url
 
@@ -180,3 +182,31 @@ def test_parse_gzipped_sitemap() -> None:
 @pytest.mark.parametrize("content", [b"", b"not xml", b"<html><body>404</body></html>"])
 def test_parse_invalid_sitemap(content: bytes) -> None:
     assert parse_sitemap(content) == ([], [])
+
+
+def _gzip_bomb(megabytes: int) -> bytes:
+    buf = io.BytesIO()
+    with gzip.GzipFile(fileobj=buf, mode="wb", compresslevel=9) as f:
+        for _ in range(megabytes):
+            f.write(b"\0" * (1 << 20))
+    return buf.getvalue()
+
+
+def test_gzip_bomb_sitemap_is_rejected_without_inflating_it() -> None:
+    """Regression (security review finding 1): the cap applies to the decompressed size."""
+    bomb = _gzip_bomb(64)  # about 64 KB on the wire, 64 MB inflated
+    assert len(bomb) < SITEMAP_MAX_BYTES
+    tracemalloc.start()
+    try:
+        assert parse_sitemap(bomb) == ([], [])
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 3 * SITEMAP_MAX_BYTES
+
+
+def test_gunzip_capped_limits() -> None:
+    data = b"x" * 1000
+    assert gunzip_capped(gzip.compress(data), max_bytes=1000) == data
+    assert gunzip_capped(gzip.compress(data), max_bytes=999) is None
+    assert gunzip_capped(b"\x1f\x8bnot gzip") is None

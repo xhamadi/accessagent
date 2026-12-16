@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import gzip
 import logging
 import xml.etree.ElementTree as ET
+import zlib
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
@@ -22,19 +22,34 @@ def _local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
+def gunzip_capped(data: bytes, max_bytes: int = SITEMAP_MAX_BYTES) -> bytes | None:
+    """Decompress gzip ``data`` without ever holding more than ``max_bytes`` of output.
+
+    Returns ``None`` for invalid data or when the output would exceed ``max_bytes``, so a
+    small "gzip bomb" cannot expand into gigabytes in the server process.
+    """
+    inflater = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    try:
+        out = inflater.decompress(data, max_bytes + 1)
+    except zlib.error:
+        return None
+    if len(out) > max_bytes or inflater.unconsumed_tail:
+        return None
+    return out
+
+
 def parse_sitemap(content: bytes) -> tuple[list[str], list[str]]:
     """Parse sitemap XML. Returns ``(page_urls, nested_sitemap_urls)``.
 
     Invalid XML yields two empty lists. Python's expat (3.11+) protects against
-    entity-expansion ("billion laughs") attacks, and input size is capped by the caller.
+    entity-expansion ("billion laughs") attacks. The caller caps the downloaded size, and
+    gzipped input is decompressed with the same cap on the *decompressed* size.
     """
     if content[:2] == b"\x1f\x8b":
-        try:
-            content = gzip.decompress(content)
-        except (OSError, EOFError):
+        inflated = gunzip_capped(content)
+        if inflated is None:
             return [], []
-        if len(content) > SITEMAP_MAX_BYTES:
-            return [], []
+        content = inflated
     try:
         root = ET.fromstring(content)  # noqa: S314 - size-capped, expat guards entity expansion
     except ET.ParseError:
