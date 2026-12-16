@@ -13,7 +13,11 @@
     <video src="/big.bin" width="10" height="10"></video>
   </main>
   <script>
-    window.open('/about.html', '_blank');
+    window.open('/about.html', '_blank');  // neutralised by the init script (returns null)
+    // A popup that does not use window.open: the guard must still close it.
+    const form = document.createElement('form');
+    form.action = '/about.html'; form.target = '_blank'; form.method = 'get';
+    document.body.appendChild(form); form.submit();
     for (let i = 0; i < 60; i++) fetch('/about.html?n=' + i).catch(() => {});
   </script>
 </body>

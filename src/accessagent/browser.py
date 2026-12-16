@@ -73,12 +73,47 @@ async def launch_browser(playwright: Playwright, settings: Settings) -> Browser:
         raise BrowserLaunchError(f"Could not launch {name}. {hint}\n{exc.message}") from exc
 
 
+# Runs before any page script, in every frame. WebRTC traffic (STUN, TURN over UDP *and*
+# TCP) does not go through request routing, so the SSRF guard cannot see it; the launch
+# flags only stop UDP. Scanning never needs WebRTC, so remove it from the page entirely.
+NO_WEBRTC_JS = """(() => {
+  // Constructors are replaced, not wrapped: the page never gets a reference to the originals.
+  const names = ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel',
+                 'RTCSessionDescription', 'RTCIceCandidate'];
+  const strip = (w) => {
+    try {
+      for (const n of names) {
+        if (n in w) Object.defineProperty(w, n, { value: undefined, configurable: true });
+      }
+      // Popups are closed by the guard, but window.open hands back the window at once.
+      Object.defineProperty(w, 'open', { value: () => null, configurable: true });
+    } catch (e) { /* cross-origin window: its own init script handles it */ }
+    return w;
+  };
+  strip(window);
+  // A new iframe's window exists before its init script runs; strip it on first access.
+  for (const proto of [HTMLIFrameElement.prototype, HTMLFrameElement.prototype,
+                       HTMLObjectElement.prototype]) {
+    for (const prop of ['contentWindow', 'contentDocument']) {
+      const d = Object.getOwnPropertyDescriptor(proto, prop);
+      if (!d || !d.get) continue;
+      Object.defineProperty(proto, prop, { configurable: false, enumerable: d.enumerable,
+        get() {
+          const v = d.get.call(this);
+          if (v) strip(prop === 'contentWindow' ? v : v.defaultView || {});
+          return v;
+        } });
+    }
+  }
+})();"""
+
+
 async def new_context(browser: Browser, settings: Settings) -> BrowserContext:
     """Create a context with a viewport, an identifying user agent and no service workers."""
     probe = await browser.new_page()
     default_ua = await probe.evaluate("navigator.userAgent")
     await probe.context.close()
-    return await browser.new_context(
+    context = await browser.new_context(
         viewport={"width": settings.viewport_width, "height": settings.viewport_height},
         user_agent=f"{default_ua} {settings.user_agent}",
         # Service workers would bypass request routing (and with it the SSRF guard).
@@ -89,6 +124,8 @@ async def new_context(browser: Browser, settings: Settings) -> BrowserContext:
         accept_downloads=False,
         permissions=[],
     )
+    await context.add_init_script(NO_WEBRTC_JS)
+    return context
 
 
 @dataclass

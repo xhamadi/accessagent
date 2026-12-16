@@ -81,23 +81,63 @@ async def test_permission_prompts_are_denied(session: ScanSession, site_server: 
     assert outcome["notifications"] in {"denied", "default"}
 
 
-async def test_webrtc_cannot_reach_the_network(
-    session: ScanSession, site_server: SiteServer
-) -> None:
+async def test_webrtc_is_not_available(session: ScanSession, site_server: SiteServer) -> None:
+    """WebRTC bypasses request routing, so pages must not be able to use it at all."""
     page = await session.context.new_page()
     await page.goto(site_server.url("/about.html"))
-    candidates = await page.evaluate(
-        """async () => {
-          const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:10.255.255.9:3478' }] });
-          const found = [];
-          pc.onicecandidate = (e) => { if (e.candidate && e.candidate.candidate) {
-            found.push(e.candidate.candidate); } };
-          pc.createDataChannel('probe');
-          await pc.setLocalDescription(await pc.createOffer());
-          await new Promise((r) => setTimeout(r, 3000));
-          pc.close();
-          return found;
-        }"""
+    kinds = await page.evaluate(
+        "() => [typeof RTCPeerConnection, typeof webkitRTCPeerConnection, typeof RTCDataChannel]"
     )
-    udp = [c for c in candidates if " udp " in c.lower()]
-    assert udp == [], candidates
+    assert kinds == ["undefined", "undefined", "undefined"]
+
+
+TURN_PAGE_SCRIPT = """async (port) => {
+  const sources = { main: () => window };
+  sources.iframe = () => {
+    const f = document.createElement('iframe');
+    document.body.appendChild(f);
+    return f.contentWindow;
+  };
+  sources.popup = () => window.open('about:blank');
+  const used = [];
+  for (const [name, get] of Object.entries(sources)) {
+    let w;
+    try { w = get(); } catch (e) { continue; }
+    if (!w) continue;
+    const Ctor = w.RTCPeerConnection || w.webkitRTCPeerConnection;
+    if (typeof Ctor !== 'function') continue;
+    try {
+      const pc = new Ctor({ iceServers: [{
+        urls: 'turn:127.0.0.1:' + port + '?transport=tcp', username: 'u', credential: 'p' }] });
+      pc.createDataChannel('x');
+      await pc.setLocalDescription(await pc.createOffer());
+      used.push(name);
+    } catch (e) { /* blocked */ }
+  }
+  await new Promise((r) => setTimeout(r, 3000));
+  return used;
+}"""
+
+
+async def test_webrtc_turn_over_tcp_opens_no_connection(
+    session: ScanSession, site_server: SiteServer
+) -> None:
+    """Regression (security review finding 2): TURN over TCP bypassed request routing."""
+    connections: list[str] = []
+
+    async def on_connect(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        connections.append("connected")
+        writer.close()
+
+    server = await asyncio.start_server(on_connect, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    try:
+        page = await session.context.new_page()
+        await page.goto(site_server.url("/about.html"))
+        used = await page.evaluate(TURN_PAGE_SCRIPT, port)
+        await asyncio.sleep(0.5)
+    finally:
+        server.close()
+        await server.wait_closed()
+    assert used == [], f"WebRTC was available via {used}"
+    assert connections == []
