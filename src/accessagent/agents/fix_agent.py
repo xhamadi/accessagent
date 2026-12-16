@@ -34,6 +34,7 @@ from accessagent.agents.imaging import (
 from accessagent.agents.js_assets import page_function
 from accessagent.agents.untrusted import data_block
 from accessagent.config import Settings
+from accessagent.isolated_world import page_eval
 from accessagent.llm.base import (
     ImageInput,
     LLMBudgetExceededError,
@@ -289,8 +290,8 @@ class FixAgent:
         page = await self.context.new_page()
         try:
             await page.goto(page_url, timeout=self.settings.page_timeout_seconds * 1000)
-            facts = await page.evaluate(
-                self._context_js, {"selectors": [i.selector for i in issues]}
+            facts = await page_eval(
+                page, self._context_js, {"selectors": [i.selector for i in issues]}
             )
             elements = facts["elements"]
             page_facts = facts["page"]

@@ -14,6 +14,7 @@ from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page as PlaywrightPage
 
 from accessagent.agents.js_assets import page_function
+from accessagent.isolated_world import page_eval
 
 MAX_CROP_W = 900
 MAX_CROP_H = 500
@@ -83,8 +84,8 @@ class ImageShrinker:
 
 async def crop_element(page: PlaywrightPage, box: Box, *, margin: tuple[float, float]) -> bytes:
     """Full-resolution PNG of ``box`` (document coordinates) plus a margin of context."""
-    size = await page.evaluate(
-        "() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]"
+    size = await page_eval(
+        page, "() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]"
     )
     clip = box.expanded(margin[0], margin[1], float(size[0]), float(size[1]))
     return await page.screenshot(
@@ -112,7 +113,7 @@ async def selector_boxes(page: PlaywrightPage, selectors: list[str]) -> list[Box
     """Document-coordinate boxes of the first element of each selector (one page call)."""
     if not selectors:
         return []
-    raw = await page.evaluate(_BOXES_JS, selectors)
+    raw = await page_eval(page, _BOXES_JS, selectors)
     return [Box(*item) if item else None for item in raw]
 
 
@@ -127,8 +128,8 @@ async def crop_regions(
     """Small JPEGs of ``(box, margin)`` regions, in order (None where a crop failed)."""
     if not regions:
         return []
-    size = await page.evaluate(
-        "() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]"
+    size = await page_eval(
+        page, "() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]"
     )
     clips = [box.expanded(m[0], m[1], float(size[0]), float(size[1])) for box, m in regions]
     if size[1] <= MAX_FULL_PAGE_PX:

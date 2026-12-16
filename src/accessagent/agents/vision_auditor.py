@@ -21,6 +21,7 @@ from accessagent.agents.imaging import Box, ImageShrinker, crop_regions
 from accessagent.agents.js_assets import page_function
 from accessagent.agents.untrusted import data_block, strip_comments
 from accessagent.config import Settings
+from accessagent.isolated_world import page_eval
 from accessagent.llm.base import (
     ImageInput,
     LLMBudgetExceededError,
@@ -358,8 +359,8 @@ class VisionAuditor:
         limit = self.settings.vision_max_elements_per_page
         if limit == 0:
             return plan
-        found = await page.evaluate(
-            self._collect_js, {"axeSelectors": axe_selectors, "minImagePx": MIN_IMAGE_PX}
+        found = await page_eval(
+            page, self._collect_js, {"axeSelectors": axe_selectors, "minImagePx": MIN_IMAGE_PX}
         )
         candidates = select_candidates(found.get("candidates", []), limit)
         if not candidates:
@@ -433,8 +434,9 @@ class VisionAuditor:
         Returns ``{fix_id: still_an_issue}`` for the elements the model judged. Raises
         :class:`VisionUnavailableError` when the LLM cannot be used.
         """
-        found = await page.evaluate(self._collect_js, {"axeSelectors": [], "minImagePx": 1})
-        vision_ids = await page.evaluate(
+        found = await page_eval(page, self._collect_js, {"axeSelectors": [], "minImagePx": 1})
+        vision_ids = await page_eval(
+            page,
             "(pairs) => Object.fromEntries(Object.entries(pairs).map(([id, sel]) => {"
             " const el = document.querySelector(sel);"
             " return [id, el ? el.getAttribute('data-accessagent-vision') : null]; }))",

@@ -25,6 +25,7 @@ from playwright.async_api import BrowserContext
 from playwright.async_api import Error as PlaywrightError
 from pydantic import BaseModel, Field
 
+from accessagent.isolated_world import page_eval
 from accessagent.models import Issue
 
 logger = logging.getLogger(__name__)
@@ -100,7 +101,7 @@ async def resolve_markers(context: BrowserContext, issues: list[Issue]) -> dict[
         page = await context.new_page()
         try:
             await page.goto(url, wait_until="load")
-            found = await page.evaluate(_RESOLVE_JS, [i.selector for i in page_issues])
+            found = await page_eval(page, _RESOLVE_JS, [i.selector for i in page_issues])
         except PlaywrightError as exc:
             logger.warning("Could not resolve selectors on %s: %s", url, exc)
             found = [None] * len(page_issues)

@@ -26,8 +26,9 @@ from playwright.async_api import Page as PlaywrightPage
 from accessagent.agents.fix_agent import template_key
 from accessagent.agents.js_assets import page_function
 from accessagent.agents.keyboard_agent import KeyboardAgent
-from accessagent.agents.rule_auditor import axe_source
+from accessagent.agents.rule_auditor import inject_axe
 from accessagent.agents.vision_auditor import VisionAuditor, VisionUnavailableError
+from accessagent.isolated_world import page_eval
 from accessagent.models import Fix, Issue
 
 logger = logging.getLogger(__name__)
@@ -118,7 +119,8 @@ class Verifier:
             applied: list[Fix] = []
             for fix in fixes:
                 issue = issues[fix.issue_id]
-                result = await page.evaluate(
+                result = await page_eval(
+                    page,
                     self._patch_js,
                     {
                         "fixId": fix.id,
@@ -146,10 +148,9 @@ class Verifier:
             await page.close()
 
     async def _recheck_axe(self, page: PlaywrightPage, fix: Fix, issue: Issue) -> None:
-        if not await page.evaluate("typeof window.axe !== 'undefined'"):
-            await page.add_script_tag(content=axe_source())
         try:
-            counts = await page.evaluate(_AXE_RECHECK_JS, [issue.rule_id, marker(fix.id)])
+            await inject_axe(page)
+            counts = await page_eval(page, _AXE_RECHECK_JS, [issue.rule_id, marker(fix.id)])
         except PlaywrightError as exc:
             _set(fix, "unverifiable", f"axe re-check failed ({exc.message.splitlines()[0][:100]})")
             return

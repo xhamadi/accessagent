@@ -1,5 +1,5 @@
 // Installs window.__accessagentKb, used by the keyboard agent between key presses.
-if (window.__accessagentKb) return true;
+if (window.__accessagentKb) return true;  // isolated world: only we can set it
 
 const FOCUSABLE = 'a[href], area[href], button, input:not([type=hidden]), select, textarea, summary, '
   + 'iframe, [contenteditable=""], [contenteditable=true], [tabindex]';

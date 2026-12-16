@@ -15,6 +15,7 @@ from typing import Any
 
 from playwright.async_api import Page as PlaywrightPage
 
+from accessagent.isolated_world import page_eval, world
 from accessagent.models import Issue, Severity
 
 logger = logging.getLogger(__name__)
@@ -105,11 +106,19 @@ def violations_to_issues(page_url: str, violations: list[dict[str, Any]]) -> lis
     return issues
 
 
+async def inject_axe(page: PlaywrightPage) -> None:
+    """Load our bundled axe-core into the page's isolated world (once per document).
+
+    Never into the page's own world: a page could define its own ``window.axe`` first.
+    """
+    if not await page_eval(page, "() => typeof window.axe !== 'undefined'"):
+        await world(page).run_script(axe_source())
+
+
 async def run_axe(page: PlaywrightPage) -> dict[str, Any]:
-    """Inject axe-core into the page (if needed) and return its raw results."""
-    if not await page.evaluate("typeof window.axe !== 'undefined'"):
-        await page.add_script_tag(content=axe_source())
-    return await page.evaluate(_RUN_AXE_JS, AXE_OPTIONS)
+    """Inject axe-core into the page's isolated world (if needed) and return its results."""
+    await inject_axe(page)
+    return await page_eval(page, _RUN_AXE_JS, AXE_OPTIONS)
 
 
 @dataclass(frozen=True)

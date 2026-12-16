@@ -18,7 +18,10 @@
     const form = document.createElement('form');
     form.action = '/about.html'; form.target = '_blank'; form.method = 'get';
     document.body.appendChild(form); form.submit();
-    for (let i = 0; i < 60; i++) fetch('/about.html?n=' + i).catch(() => {});
+    // After load, so the download and the large image are always counted before the cap.
+    addEventListener('load', () => {
+      for (let i = 0; i < 60; i++) fetch('/about.html?n=' + i).catch(() => {});
+    });
   </script>
 </body>
 </html>

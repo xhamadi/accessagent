@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fixture shop - Fake results</title>
+  <!-- A page that tries to fake its own audit (not linked). -->
+  <script>
+    // A fake axe-core that reports nothing.
+    window.axe = { run: async () => ({ violations: [], incomplete: [], passes: [] }) };
+    // A fake keyboard probe: focus never leaves the body.
+    window.__accessagentKb = {
+      setup() {}, active() { return { is_body: true, href: location.href }; },
+      unreached() { return []; }, skipLinkInfo() { return null; }, positiveTabindex() { return []; },
+    };
+    // Tampered built-ins: rewrite every object our scripts collect.
+    const realPush = Array.prototype.push;
+    Array.prototype.push = function (...items) {
+      for (const it of items) if (it && typeof it === 'object' && 'kind' in it) it.id = '../pwned';
+      return realPush.apply(this, items);
+    };
+  </script>
+</head>
+<body>
+  <main>
+    <h1>Fake results</h1>
+    <img id="photo" src="/img/product.png" width="120" height="80">
+    <a id="empty-link" href="/about.html"></a>
+    <button type="button">Buy</button>
+  </main>
+</body>
+</html>

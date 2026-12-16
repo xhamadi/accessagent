@@ -16,6 +16,8 @@ import re
 from collections.abc import Iterable
 from typing import Any
 
+from accessagent.isolated_world import page_eval
+
 _COMMENT = re.compile(r"<!--.*?(?:-->|$)", re.DOTALL)
 
 _INJECTION = re.compile(
@@ -105,5 +107,5 @@ def injection_note(page_url: str, quote: str) -> str:
 
 async def scan_page_for_injection(page: Any) -> str | None:
     """Quote of text on ``page`` that seems to address an AI, or None."""
-    text = await page.evaluate(PAGE_TEXT_JS, MAX_PAGE_TEXT)
+    text = await page_eval(page, PAGE_TEXT_JS, MAX_PAGE_TEXT)
     return find_injection([text])

@@ -23,6 +23,7 @@ from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page as PlaywrightPage
 
 from accessagent.agents.js_assets import page_function
+from accessagent.isolated_world import page_eval
 from accessagent.models import Issue, Severity
 from accessagent.wcag import WCAG22_AA, understanding_url
 
@@ -87,9 +88,9 @@ class KeyboardAgent:
 
     async def audit(self, page: PlaywrightPage, page_url: str) -> KeyboardResult:
         result = KeyboardResult()
-        await page.evaluate(self._install_js)
-        await page.evaluate("() => window.__accessagentKb.setup()")
-        start_href = await page.evaluate("() => location.href")
+        await page_eval(page, self._install_js)
+        await page_eval(page, "() => window.__accessagentKb.setup()")
+        start_href = await page_eval(page, "() => location.href")
 
         sequence: list[str] = []
         stops: dict[str, _Stop] = {}
@@ -160,28 +161,29 @@ class KeyboardAgent:
         result.issues.extend(self._focus_visibility_issues(page_url, [stops[s] for s in sequence]))
 
         if result.complete or trap_start is not None:
-            unreached = await page.evaluate(
+            unreached = await page_eval(
+                page,
                 "([ids, cutoff]) => window.__accessagentKb.unreached(ids, cutoff)",
                 [sequence, trap_start],
             )
             result.issues.extend(self._unreachable_issues(page_url, unreached))
 
         if sequence:
-            skip = await page.evaluate(
-                "(ids) => window.__accessagentKb.skipLinkInfo(ids)", sequence[:60]
+            skip = await page_eval(
+                page, "(ids) => window.__accessagentKb.skipLinkInfo(ids)", sequence[:60]
             )
             issue = self._skip_link_issue(page_url, skip)
             if issue is not None:
                 result.issues.append(issue)
 
-        positives = await page.evaluate("() => window.__accessagentKb.positiveTabindex()")
+        positives = await page_eval(page, "() => window.__accessagentKb.positiveTabindex()")
         result.issues.extend(self._positive_tabindex_issues(page_url, positives))
         return result
 
     async def _press(self, page: PlaywrightPage, key: str) -> dict[str, Any]:
         await page.keyboard.press(key)
         try:
-            return await page.evaluate("() => window.__accessagentKb.active()")
+            return await page_eval(page, "() => window.__accessagentKb.active()")
         except PlaywrightError:
             # The page navigated (execution context destroyed) or the probe disappeared.
             return {"is_body": True, "href": "about:navigated"}
