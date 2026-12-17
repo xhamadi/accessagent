@@ -68,8 +68,9 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - run: pip install . "pip-audit>=2.10"
-      # Audits the installed runtime dependencies (our own package is skipped: it is not on PyPI).
+      - run: pip install -e . "pip-audit>=2.10"
+      # Audits the installed runtime dependencies. Our own package is installed editable and
+      # skipped, because it is not on PyPI.
       - run: pip-audit --skip-editable --progress-spinner off
 
   docker:
