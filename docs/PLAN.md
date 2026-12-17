@@ -166,7 +166,7 @@ embeddings, IP number forms), scanner browser sandbox (downloads, popups, WebRTC
 - [x] XSS payloads in scanned pages are rendered inert in report and UI (tests)
 - [x] Rate limiting tested (plus per-IP queue limit and daily LLM budgets)
 - [x] `pip-audit` clean or findings documented
-- [ ] Independent review done, findings fixed or documented
+- [x] Independent review done, findings fixed or documented (`docs/SECURITY_REVIEW.md`: 10 findings, all fixed with regression tests; limits documented)
 - [x] `SECURITY.md` published
 
 ---

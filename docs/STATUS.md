@@ -1,5 +1,51 @@
 # Status log
 
+## Summary of the security review fixes (2026-12-17)
+
+An independent session reviewed Phase 6 (`docs/SECURITY_REVIEW.md`): 2 High, 4 Medium, 3 Low,
+1 Info. **All ten are fixed**, each in its own commit with a regression test that fails
+without the fix; the table at the end of `SECURITY_REVIEW.md` maps finding -> fix -> commit.
+1. **Gzip bomb sitemap** (High): could take the whole server down; decompressed size now capped.
+2. **WebRTC TURN over TCP** (High): bypassed the SSRF guard; WebRTC is now removed from pages.
+3. **Faked results**: a page could define its own `window.axe` and look clean. All our page
+   scripts now run in an isolated JavaScript world.
+4. **Size cap** applied after the full download; the guard now streams and stops at the cap.
+5. **Page-chosen file names** (path traversal on Windows); IDs validated, paths checked.
+6. **Hanging page** held the only worker ~11 min per scan; script timeouts, stage deadlines and
+   a per-IP scan-time budget.
+7. **DNS oracle** in API errors; fixed messages, refusals count against the rate limit.
+8. **IPv6 /64** and configurable proxy hops for per-IP limits.
+9. **Disk growth**: old scans deleted after 30 days, screenshot height capped, cache pruned.
+10. `SECURITY.md` / `THREAT_MODEL.md` corrected; limits that remain are documented.
+
+Tests: 313 passed (2 live deselected), ruff clean. Commits `aabe579` .. `0df2c72`, plus the
+documentation commit. Phase 6 is now complete in `docs/PLAN.md`.
+
+**Real-site LLM benchmark:** day 2 ran in the background and finished: all 25 sites are done
+(132 LLM calls on day 1, 93 on day 2). No day 3 is needed. Next: `real_sites.py --summarize`
+and a write-up.
+
+## Needs Hammad (updated 2026-12-17)
+
+- **Real-site LLM results**: all 25 sites done. Say when you want the summary and write-up
+  (`benchmark\real_sites.py --summarize`, no LLM calls).
+- **Phase 7 deployment check**: on Hugging Face Spaces, look at the real `X-Forwarded-For`
+  header and set `TRUST_PROXY_HEADERS` / `TRUSTED_PROXY_HOPS`; with the default `false`, all
+  users behind the platform proxy share one set of per-IP limits. Also add network egress
+  rules (block private ranges) as the backstop for DNS rebinding and anything not routed.
+- **When the repo goes on GitHub**: enable *Private vulnerability reporting* (Settings ->
+  Security), which `SECURITY.md` points to.
+- **New optional settings** in `.env.example` (defaults apply if you do nothing):
+  `API_SCAN_SECONDS_PER_HOUR_PER_IP`, `API_KEEP_SCANS_DAYS`, `TRUSTED_PROXY_HOPS`, and from
+  Phase 6 `API_LLM_CALLS_PER_DAY`, `API_LLM_CALLS_PER_DAY_PER_IP`, `API_MAX_QUEUED_PER_IP`,
+  `MAX_REQUESTS_PER_SCAN`, `MAX_RESPONSE_MB`, `MAX_SCAN_MB`, `BROWSER_JS_HEAP_MB`.
+- **Manual review** of a sample of keyboard findings on real sites (are the "focus not visible"
+  findings real?).
+- **Optional:** repeat the seeded LLM benchmark with `gemini-3.8-flash` when it is not
+  overloaded, to compare models.
+- **Groq and Ollama providers** are unit-tested with fakes only, not live.
+- **Docker Desktop** is not installed; it is needed from Phase 7 (ask before installing).
+
 ## Summary of Phase 6, security hardening (2026-12-16)
 
 **Finished:** all eight parts; each was tested and committed separately.
@@ -25,27 +71,6 @@ Tests: 289 passed (2 live tests deselected), ruff clean. Commits: `f5d654a`, `b6
 
 **Real-site LLM benchmark, day 1** (ran in the background, untouched): stopped as planned at
 132 of 150 calls, 16 of 25 sites processed. Continue tomorrow with the same command.
-
-## Needs Hammad (updated 2026-12-16)
-
-- **Real-site LLM run, day 2 and 3**: once a day,
-  `$env:GEMINI_VISION_MODEL="gemini-3.5-flash-lite"; .\.venv\Scripts\python.exe benchmark\real_sites.py --llm --fix --daily-budget 150 --page-timeout 90`
-  (the model override keeps all LLM results on one model, as in the seeded benchmark). Then
-  `real_sites.py --summarize` and I write up the aggregate results.
-- **Independent security review** (Phase 6 plan): should be a fresh Claude Code session with no
-  shared context, reviewing `docs/` and the code for SSRF, injection, XSS, DoS and secrets.
-  Not done here on purpose, because I wrote the code. Start it when you want.
-- **When the repo goes on GitHub**: enable *Private vulnerability reporting* (Settings ->
-  Security), which `SECURITY.md` points to.
-- **New optional settings** in `.env.example` (defaults apply if you do nothing):
-  `API_LLM_CALLS_PER_DAY`, `API_LLM_CALLS_PER_DAY_PER_IP`, `API_MAX_QUEUED_PER_IP`,
-  `MAX_REQUESTS_PER_SCAN`, `MAX_RESPONSE_MB`, `MAX_SCAN_MB`, `BROWSER_JS_HEAP_MB`.
-- **Manual review** of a sample of keyboard findings on real sites (are the "focus not visible"
-  findings real?).
-- **Optional:** repeat the seeded LLM benchmark with `gemini-3.8-flash` when it is not
-  overloaded, to compare models.
-- **Groq and Ollama providers** are unit-tested with fakes only, not live.
-- **Docker Desktop** is not installed; it is needed from Phase 7 (ask before installing).
 
 ## Summary of day 2 (2026-12-15, daytime)
 
@@ -307,3 +332,15 @@ web UI, use `accessagent serve --allow-localhost`.
   history, IP-based limits). Linked from the README ("Security" section). PLAN.md Phase 6
   checklist updated; only the independent review is still open.
 - Tests: 289 passed (2 live deselected), ruff clean.
+
+### Security review fixes (2026-12-17)
+- Findings 1-9 fixed in `aabe579`, `a014c65`, `129f5b5`, `31fb2e9`, `f0e22a1`, `aa519ec`,
+  `5da91a4`, `5bb804e`, `0df2c72`; finding 10 (docs) in the following commit. Full suite and
+  ruff before each commit; test count 291 -> 313.
+- Problems: two flaky browser tests under CPU load. The sandbox test was made deterministic
+  (its fetch loop now starts after `load`); the vision test passed on re-run. The finding 6
+  commit happened after a session interruption; its exact code had passed the full suite
+  (302 passed) just before.
+- Behaviour changes worth knowing: page scripts run in an isolated world (CDP, Chromium/Edge
+  only, which is all we support); the guard downloads responses with httpx (HTTP/1.1, gzip and
+  deflate) instead of `route.fetch`; `window.open` returns `null` in scanned pages.

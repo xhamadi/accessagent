@@ -96,10 +96,11 @@ Tests never call a real LLM. One optional live test checks the configured provid
 ## Security
 
 AccessAgent treats every scanned website and every LLM answer as untrusted: SSRF protection on
-every browser request, a sandboxed scanner browser, prompt-injection-aware prompts, escaped
-output and rate limits with a daily LLM budget. How to report a vulnerability and the security
-design are in [SECURITY.md](SECURITY.md); the full analysis is in
-[docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+every browser request, a sandboxed scanner browser, audit scripts isolated from the page,
+prompt-injection-aware prompts, escaped output, and rate limits with daily LLM and scan-time
+budgets. How to report a vulnerability and the security design are in [SECURITY.md](SECURITY.md);
+the full analysis is in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), and an independent review
+with its fixes is in [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md).
 
 ## License
 

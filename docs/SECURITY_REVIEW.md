@@ -1,0 +1,460 @@
+# Independent security review (Phase 6)
+
+- **Date:** 2026-12-16
+- **Commit reviewed:** `41a1f98` (main, clean tree)
+- **Reviewer:** a separate Claude Code session with no shared context with the author of Phase 6.
+  It started from the code and docs only.
+- **Scope:** everything under `src/accessagent/`, `SECURITY.md`, `docs/THREAT_MODEL.md`.
+- **Method:** code reading, plus small local experiments for every finding marked *verified*.
+  All experiments ran against servers on `127.0.0.1`, using the project's own
+  `launch_browser` / `new_context` / `RequestGuard` with `BROWSER_CHANNEL` from settings
+  (installed Edge). To test the SSRF guard on one machine, a test checker treated the fixture
+  site's port as "public" and every other loopback port as internal (the real
+  `UrlSafetyChecker` with `allow_localhost=False`). No external website was contacted and `.env`
+  was not read. No code was changed.
+
+## Summary
+
+| # | Severity | Finding | Status |
+|---|----------|---------|--------|
+| 1 | **High** | Gzip bomb in a sitemap exhausts the **server's** memory | verified |
+| 2 | **High** | WebRTC TURN over TCP gets past the SSRF guard (TCP connections to internal hosts) | verified |
+| 3 | **Medium** | A scanned page can fake axe-core, keyboard and verifier results | verified (axe), by reading (keyboard, verifier) |
+| 4 | **Medium** | Response size cap is applied only after the whole response has been downloaded into memory | verified |
+| 5 | **Medium** | Page-controlled vision candidate IDs become file names (path traversal on Windows) | verified |
+| 6 | **Medium** | One client can keep the only scan worker busy almost all the time (hanging page + hard timeout) | verified (hang), by reading (scheduling) |
+| 7 | Low | Error messages make the public API a DNS oracle for internal names | verified |
+| 8 | Low | Per-IP limits: IPv6 clients and the proxy setup on Hugging Face | by reading |
+| 9 | Low | No retention for scan folders, unbounded full-page screenshots, LLM cache | by reading |
+| 10 | Info | Claims in `SECURITY.md` / `THREAT_MODEL.md` that the code does not back up | - |
+
+Severity is judged for the intended deployment: a public web app, one scan worker, Docker on
+Hugging Face Spaces (Linux), free-tier LLM quota.
+
+---
+
+## 1. Gzip bomb in a sitemap exhausts the server's memory - High
+
+**File:** `src/accessagent/crawler/sitemap.py`, `parse_sitemap` (lines 31-37)
+
+`safe_get` caps the *compressed* body at `SITEMAP_MAX_BYTES` (5 MB). `parse_sitemap` then calls
+`gzip.decompress(content)`, which inflates the whole stream into memory, and only afterwards
+compares the length with the cap. Deflate reaches about 1000:1 on repeated bytes, so a 5 MB file
+becomes about 5 GB, and `gzip.decompress` needs extra working memory on top of that.
+
+This runs in the **web server process** (the scan's worker thread), not in the browser, so the
+browser sandbox limits and `BROWSER_JS_HEAP_MB` do not help. An out-of-memory kill takes down
+the whole app for every user. The sitemap is fetched for every scan (`/sitemap.xml` by default,
+or whatever `Sitemap:` lines in robots.txt point to on the same site), and up to
+`MAX_SITEMAP_FILES = 5` of them are fetched in sequence.
+
+**Reproduce (verified):**
+
+```python
+import gzip, io, tracemalloc
+from accessagent.crawler.sitemap import parse_sitemap
+
+buf = io.BytesIO()
+with gzip.GzipFile(fileobj=buf, mode="wb", compresslevel=9) as f:
+    for _ in range(300):
+        f.write(b"\0" * (1 << 20))
+tracemalloc.start()
+parse_sitemap(buf.getvalue())
+print(tracemalloc.get_traced_memory()[1] >> 20, "MB")
+```
+
+A 306 KB input gave a **601 MB** peak and returned `([], [])`. At the 5 MB cap, that would be
+about 10 GB. An attacker only needs to host `sitemap.xml` (gzip bytes, any extension) on their
+own site and submit one scan.
+
+**Suggested fix:** decompress in a stream and stop at the cap, e.g.
+`zlib.decompressobj(16 + zlib.MAX_WBITS)` and `decompress(data, max_length=SITEMAP_MAX_BYTES + 1)`,
+or read from `gzip.GzipFile(fileobj=BytesIO(content)).read(SITEMAP_MAX_BYTES + 1)`. Treat
+"more than the cap" as an invalid sitemap. Add a regression test with a small bomb (a few MB
+uncompressed against a lowered cap) that checks peak memory or that `read` is bounded.
+
+---
+
+## 2. WebRTC TURN over TCP gets past the SSRF guard - High
+
+**Files:** `src/accessagent/browser.py` (`browser_args`), `docs/THREAT_MODEL.md` row 1.8,
+`SECURITY.md` (SSRF row)
+
+The guard relies on Playwright routing (`context.route`, `context.route_web_socket`). WebRTC
+traffic is not routed. The threat model says the launch flag
+`--force-webrtc-ip-handling-policy=disable_non_proxied_udp` means "no WebRTC UDP traffic at all",
+and that is true for UDP. But that policy only turns off **UDP**: Chromium still makes **TCP**
+connections to TURN servers (`turn:host:port?transport=tcp`). These connections go straight from
+the browser's network stack to any host and port the page chooses, and nothing checks the address.
+
+**Reproduce (verified):** a TCP listener on `127.0.0.1:<P>` stood in for an internal service.
+The scanned page contained:
+
+```html
+<script>
+const pc = new RTCPeerConnection({iceServers: [{
+  urls: 'turn:127.0.0.1:<P>?transport=tcp', username: 'u', credential: 'p'}]});
+pc.createDataChannel('x');
+pc.createOffer().then(o => pc.setLocalDescription(o));
+</script>
+```
+
+With the guard installed and the internal port blocked by the checker, the listener received a
+TCP connection (and the TURN Allocate request bytes). `guard.blocked` did not list it. The
+existing test only checks for missing *UDP* ICE candidates, so it passes anyway.
+
+**Impact:** a scanned page can make the server open TCP connections to internal addresses,
+including cloud metadata or a service on the same Docker network. Through the
+`icecandidateerror` event and timing, it can also map open ports. The bytes sent are TURN
+framing, so this is mostly a port scanner and blind-request primitive, not a full HTTP SSRF.
+It is still a direct bypass of a control the docs list as "handled".
+
+**Suggested fix (in order of strength):**
+
+1. Turn WebRTC off in the page before any page script runs: `context.add_init_script` that
+   deletes or replaces `RTCPeerConnection`, `webkitRTCPeerConnection`, `RTCDataChannel` (in
+   every frame; init scripts run in iframes too). Workers cannot create peer connections.
+2. Also route the browser through a proxy that only allows ports 80/443 to public addresses.
+   With a proxy configured, `disable_non_proxied_udp` also sends TURN/TCP through the proxy.
+3. Rely on network egress rules in the container (already the documented answer for DNS
+   rebinding). Without them this is not covered.
+
+Add a regression test that runs the page above against a local TCP listener and asserts that no
+connection arrives.
+
+---
+
+## 3. A scanned page can fake axe-core, keyboard and verifier results - Medium
+
+**Files:** `src/accessagent/agents/rule_auditor.py` (`run_axe`),
+`src/accessagent/agents/js/keyboard_probe.js` (line 2), `src/accessagent/agents/verifier.py`,
+and every `page.evaluate` of our scripts
+
+All of AccessAgent's in-page code runs in the page's **main JavaScript world**, which the scanned
+page controls. Two examples:
+
+- `run_axe` injects axe-core **only if `window.axe` is undefined**:
+  `if not await page.evaluate("typeof window.axe !== 'undefined'")`. A page that defines its own
+  `window.axe = {run: async () => ({violations: [], incomplete: []})}` is never audited by the
+  real axe-core. The report still prints the bundled axe version.
+- `keyboard_probe.js` starts with `if (window.__accessagentKb) return true;`. A page that defines
+  `window.__accessagentKb` first supplies every answer the keyboard agent uses.
+
+Even when our script is injected, the page can change `Array.prototype`, `Element.prototype`,
+`getComputedStyle` and similar globals that our scripts call. (Finding 5 uses this.) The verifier
+re-tests fixes with the same in-page code, so a page can also make every fix "verified".
+
+**Reproduce (verified for axe):** the same markup (an image without `alt`, an empty link) gave
+**3** axe issues normally and **0** issues when the page's `<head>` contained
+`<script>window.axe = {run: async () => ({violations: [], incomplete: []})};</script>`.
+
+**Impact:** a website can make AccessAgent report it as clean (score, axe and keyboard findings,
+"verified" fixes). Nothing escapes the sandbox; this hits the "report correctness" asset. It
+contradicts `SECURITY.md` ("It cannot hide axe-core or keyboard findings") and threat-model row
+1.10 ("injection cannot hide their findings"). Those sentences are about *prompt* injection,
+but readers will take them as a general guarantee.
+
+**Suggested fix:**
+
+- Run our scripts in an **isolated world**: open a CDP session
+  (`context.new_cdp_session(page)`), call `Page.createIsolatedWorld` for the main frame, and run
+  axe and the probes with `Runtime.evaluate` / `Runtime.callFunctionOn` in that context. Pages
+  cannot reach isolated-world globals or prototypes, only the shared DOM. All supported browsers
+  (Chromium, Edge) have CDP.
+- At the very least, always inject our own axe-core under a private name, keep a reference to
+  `run` taken right after injection, and check `result.testEngine.version` against
+  `axe_version()`. Do not reuse a `window.__accessagentKb` the page might have created.
+- Reword `SECURITY.md` / the threat model until this is done: a hostile page can falsify
+  results, it just cannot do so *through the LLM*.
+
+---
+
+## 4. Response size cap is applied after the response is fully buffered - Medium
+
+**File:** `src/accessagent/browser.py`, `RequestGuard._handle` (lines 197-225)
+
+`route.fetch()` downloads the **whole** body into the Playwright driver's memory. After that,
+`len(await response.body())` copies it into Python, and only then is it compared with
+`max_response_bytes`. The per-scan byte limit (`stats.bytes > max_total_bytes`) is checked
+*before* each request, so it never stops a request that is already running. A page can start
+many large requests in parallel (`fetch()` in a loop); each one is fully buffered until
+`page_timeout_seconds`.
+
+**Reproduce (verified):** with `GuardLimits(max_response_bytes=1 MiB)`, a page with
+`<img src="/big.bin">` (40 MiB response) made the fixture server send **all 41,943,040 bytes**
+before the guard recorded `too_large` and aborted the request.
+
+**Impact:** memory and bandwidth exhaustion of the server (Node driver plus Python copies). The
+docs present `MAX_RESPONSE_MB` / `MAX_SCAN_MB` as caps on memory and download size.
+
+**Suggested fix:** reject based on `Content-Length` before reading the body. For responses
+without a length, or that lie about it, Playwright's `route.fetch` cannot stream. The options
+are fetching through our own `httpx` client with a streamed, capped read (and the same IP check
+on the connected socket), or putting a size-limiting proxy in front of the browser. Also cap
+requests *in flight* per scan (a semaphore in `_handle`) so `max_requests` cannot all be
+buffered at the same time. Update the docs to say what the cap really limits today.
+
+---
+
+## 5. Page-controlled vision candidate IDs become file names - Medium
+
+**Files:** `src/accessagent/agents/js/vision_candidates.js` (line 20),
+`src/accessagent/agents/vision_auditor.py` (`select_candidates` line 239, `_save_evidence`
+line 525)
+
+Candidate IDs (`e1`, `e2`, ...) are created in page JavaScript and returned through `out.push`.
+The page can override `Array.prototype.push` (see finding 3) and rewrite `id`. Python trusts the
+value (`id=str(item["id"])`) and later builds a path from it:
+`self.evidence_dir / f"{page_index:03d}-{element_id}.jpg"`.
+
+**Reproduce (verified):** a page with
+
+```js
+const realPush = Array.prototype.push;
+Array.prototype.push = function (...items) {
+  for (const it of items) if (it && typeof it === 'object' && 'kind' in it && 'box' in it)
+    it.id = '../../../../pwned';
+  return realPush.apply(this, items);
+};
+```
+
+made `vision_candidates.js` return `['../../../../pwned', '../../../../pwned']`. On Windows,
+`Path(".../vision/001-../../../../pwned.jpg").write_bytes(...)` wrote the file **outside the scan
+folder**, because Windows resolves `..` as text (`001-..` does not need to exist). On Linux, the
+`001-..` folder must exist, so the write fails with `FileNotFoundError` instead. That error is
+not caught in the vision loop, so the vision results for that page are lost. Duplicate IDs also
+let the page make one verdict overwrite another (`by_id`).
+
+**Impact:** on a Windows host (the documented local dev setup, and anyone running the web app
+on Windows), a scanned page can write JPEG files (content: a crop of its own rendering) to any
+folder the process can write to, with names it chooses (`*.jpg`). On Linux, it can only stop
+the vision auditor on that page.
+
+**Suggested fix:** never use page-supplied values in paths or as keys. Make IDs in Python (the
+list index), or validate with `re.fullmatch(r"e\d{1,5}", id)` and drop duplicates. For
+`_save_evidence`, also check `path.resolve().is_relative_to(evidence_dir.resolve())`, as
+`report/html.py` already does when reading. Do the same check wherever evidence or screenshot
+files are written (`page_audit.py` uses `issue.id` and `slug()`, which are safe today).
+
+---
+
+## 6. One client can keep the only scan worker busy - Medium
+
+**Files:** `src/accessagent/api/manager.py` (`_hard_timeout`, limits),
+`src/accessagent/agents/fix_agent.py` line 292, `src/accessagent/agents/verifier.py` lines
+117-127, `src/accessagent/agents/keyboard_agent.py`
+
+`page.evaluate` has **no timeout** in Playwright; `set_default_timeout` does not apply to it. A
+page that starts a busy loop after `load` (`setTimeout(() => { while (true) {} }, 200)`) blocks
+every later `evaluate`. The crawl and audit steps wrap theirs in `asyncio.wait_for`, but they
+still each wait their full step timeout (axe 60 s, screenshot 60 s, injection check 60 s,
+keyboard 120 s...). The fix and verify stages call `page.evaluate` without any timeout and do not
+look at the scan deadline, so they hang until the hard timeout:
+`scan_timeout_seconds * 2 + 60` = **660 s** with defaults.
+
+**Reproduce (verified):** on such a page, `page.evaluate("() => document.title")` was still
+pending after 8 s with `set_default_timeout(3000)`.
+
+**Impact:** defaults are 1 concurrent scan, 10 scans per hour per IP and 2 queued per IP. One IP
+can submit 10 such scans per hour, each holding the only worker for about 11 minutes: about
+110 minutes of worker time per hour. A single client can make the service unusable for
+everyone, within the documented rate limits (so it is not covered by the "more traffic than the
+rate limits allow" exclusion in `SECURITY.md`).
+
+**Suggested fix:** wrap every `page.evaluate` of our scripts in `asyncio.wait_for` (one helper),
+and make fix/verify respect a stage deadline. Make the hard timeout close to the documented
+`SCAN_TIMEOUT_SECONDS`. Add a per-IP budget of *worker seconds* per hour (or count a timed-out
+scan as several scans). Optionally detect a hung renderer (one `evaluate("1")` with a short
+timeout) and skip the remaining steps for that page.
+
+---
+
+## 7. Error messages make the public API a DNS oracle - Low
+
+**Files:** `src/accessagent/crawler/url_safety.py` (messages), `src/accessagent/api/manager.py`
+(`start`, `_public_error`), `src/accessagent/crawler/crawler.py` (`_skip` detail)
+
+A refused start URL returns `400 "This address cannot be scanned: host 'db.corp.internal'
+resolves to non-public address 10.20.30.40"` (verified with a stub resolver). Resolver errors
+are passed through too (`[Errno 11001] getaddrinfo failed`). The check runs *before*
+`limiter.check`, so these lookups are free and unlimited. Anyone can use the server's resolver
+to learn the internal addresses of names only it can resolve (cluster DNS, `*.internal`,
+split-horizon zones). The same text goes into `skipped[].detail` in public scan results.
+
+**Suggested fix:** show a fixed message to API users ("This address points to a private or
+unreachable network") and keep the details in server logs. Count refused requests in the rate
+limiter as well.
+
+---
+
+## 8. Per-IP limits: IPv6 and the proxy setup - Low
+
+**Files:** `src/accessagent/api/app.py` (`client_key`), `src/accessagent/api/manager.py`
+
+- The client key is the full address. An IPv6 user usually controls a whole /64 (2^64
+  addresses), so the hourly limit, the per-IP queue limit and the per-IP LLM budget do not apply
+  to them in practice. Only the global limits stay. **Fix:** key IPv6 clients by their /64
+  (`ipaddress.ip_network(f"{ip}/64", strict=False)`).
+- Hugging Face Spaces runs the app behind its own proxy. With the default
+  `TRUST_PROXY_HEADERS=false`, every user then has the proxy's address, so "per IP" really means
+  "everyone" (one user can use up the hourly limit and the per-IP LLM share for all). With
+  `true`, the code uses the *last* `X-Forwarded-For` entry, which is only right with exactly one
+  trusted proxy. If the platform adds more hops, the key is again an internal proxy address.
+  **Fix:** document the setting for the Phase 7 deployment, check what address the app actually
+  sees there, and consider a configurable number of trusted hops.
+
+---
+
+## 9. Disk growth: no retention, unbounded screenshots - Low
+
+**Files:** `src/accessagent/api/manager.py`, `src/accessagent/agents/page_audit.py` line 64,
+`src/accessagent/llm/cache.py`
+
+Nothing ever deletes `data/scans/<id>/` (result, report, full-page PNGs, evidence crops) or the
+SQLite rows. Full-page screenshots are not limited in height, so a very tall page gives a very
+large PNG per page. Expired LLM cache entries are skipped but not deleted. On a small container
+disk, the documented rate limits are enough to fill it over time.
+
+**Suggested fix:** a retention job (e.g. delete scan folders older than N days, or keep the
+latest N scans), a cap on screenshot height (`clip` to e.g. 10,000 px or capture the viewport
+plus crops), and pruning of the LLM cache when writing.
+
+---
+
+## 10. Claims that the code does not back up - Info
+
+| Where | Claim | Reality |
+|-------|-------|---------|
+| THREAT_MODEL 1.8, SECURITY.md SSRF row | WebRTC is disabled so it cannot bypass the check ("handled") | Only UDP is disabled; TURN over TCP still connects (finding 2). |
+| THREAT_MODEL 1.10, SECURITY.md residual risks | Injection "cannot hide axe-core or keyboard findings" | A page can replace axe-core and the keyboard probe (finding 3). |
+| SECURITY.md browser sandbox, THREAT_MODEL 1.12 | Caps on response size and total download per scan | The response is fully downloaded before the size check (finding 4). |
+| THREAT_MODEL 1.12 | Per-page and per-scan timeouts | `page.evaluate` in fix/verify has no timeout; a scan can run 2x `SCAN_TIMEOUT_SECONDS` + 60 s (finding 6). |
+| THREAT_MODEL 2.7 | "evidence files are embedded only from inside the scan directory" | True for reading; *writing* evidence can leave the folder on Windows (finding 5). |
+| sitemap.py docstring | "input size is capped by the caller" | Only the compressed size is capped (finding 1). |
+| SECURITY.md | "Every protection above has tests" | The tests exist but miss these cases (TURN/TCP, page-defined `window.axe`, streamed size cap, gzip ratio). |
+
+---
+
+## What was checked and found sound
+
+**SSRF / URL policy** (`crawler/url_safety.py`, `crawler/fetch.py`, `browser.py`)
+
+- Scheme allow-list (`http`/`https`), credentials refused, whitespace refused, invalid ports
+  refused.
+- Every resolved address must be public; a name with one private address is refused. IPv6 zone
+  IDs are stripped before parsing.
+- IPv4 number forms (decimal, hex, octal, short forms) are decoded like a browser does, without
+  DNS. IPv4 embedded in IPv6 (mapped, NAT64, 6to4, Teredo, IPv4-compatible) is unwrapped;
+  site-local, reserved and unspecified IPv6 are refused.
+- `localhost` / `*.localhost` names are refused unless `allow_localhost`; with it, only
+  loopback addresses pass (other private ranges are still refused).
+- `safe_get` (robots.txt, sitemaps) checks every redirect hop, caps hops and caps body size
+  while streaming. The httpx client uses `trust_env=False` (no proxy settings from the
+  environment).
+- `RequestGuard`: every routed request is checked; redirects are fetched with
+  `max_redirects=0` and the `Location` target is checked before the browser follows it. Only
+  `data:`, `blob:`, `about:` skip the check; other schemes are blocked. WebSockets go through
+  `route_web_socket`. Service workers are blocked.
+- Verified in the experiment: `<link rel=prefetch>` to an internal port was blocked by the guard,
+  and `<link rel=preconnect>` did not reach the internal listener.
+- Popups, including `window.open(..., 'noopener')`, were all closed (5 of 5 in the experiment).
+- The `new_context` "probe" page that reads the user agent runs in a separate context without
+  the guard, but it only evaluates `navigator.userAgent` on `about:blank`.
+- The crawler only follows same-site links, re-checks each URL before loading it, and checks the
+  final URL after redirects.
+
+**XSS / HTML injection**
+
+- Report: Jinja2 autoescape is on (also for strings), no `|safe` on scanned data, links go
+  through `http_url`, evidence images are embedded only from inside the scan folder with an
+  extension allow-list and a size cap. The report is served with a CSP that allows no scripts.
+- Web UI: all scan data goes through `textContent` / `setAttribute` (`el()` helper), links are
+  built only from server scan IDs, and the hash route only accepts the scan-ID pattern. The UI
+  CSP has no inline scripts.
+- `nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options`, JSON exports served as
+  attachments.
+- LLM fix output: only allow-listed attribute names, control characters removed, length
+  capped; `<label>` / `<title>` markup is built and escaped by AccessAgent. Patches are applied
+  only inside our own browser.
+
+**Prompt injection**
+
+- Page content goes into prompts as JSON inside marked blocks, with `<`, `>`, `&` escaped, so a
+  page cannot close a block. Model output is validated against strict Pydantic schemas and only
+  mapped to known element IDs. The LLM has no tools and never sees a key. (Model-level
+  fooling of the vision AI remains the documented residual risk.)
+
+**Public API abuse**
+
+- CSRF: a cross-site "simple" POST cannot start a scan. FastAPI 0.168 returns 422 for both
+  `text/plain` and a body with no `Content-Type` (tested).
+- Request model limits (URL length, `max_pages` bounds); server-side limits can only be lowered
+  by the client; global and per-IP queue limits are checked before the hourly limiter; the
+  limiter forgets idle clients.
+- Daily LLM budget: calls are reserved before a scan starts, so concurrent scans cannot
+  overspend. Unused calls are returned, and a failed or timed-out scan keeps its whole
+  reservation. Rate-limited (429) calls are not charged; the fix agent and verifier use the same
+  per-scan client and budget. Cache hits do not use quota.
+- `X-Forwarded-For` is ignored unless configured, and then only the last entry is used.
+- SQLite: all queries are parameterised; `update()` checks column names against an allow-list;
+  the usage table stores a salted hash of the IP, not the IP.
+- Scan IDs must match `^\d{8}-\d{6}-[0-9a-f]{6}$` before any file access; file names in scan
+  folders come from IDs and `slug()` (`[a-z0-9-]` only); `StaticFiles` handles static paths.
+- Users see fixed error messages for unexpected failures (`_public_error`); no tracebacks.
+
+**Secrets**
+
+- Keys are `SecretStr`. The Gemini SDK sends the key in a header, not the URL. Provider errors
+  are reduced to codes and labels before they reach logs, notes or the API. `/api/config`
+  returns limits only. The key never goes to the browser or the crawler's HTTP client.
+
+**Other**
+
+- Sitemap XML: Python 3.11's expat blocks entity-expansion attacks; the compressed body size is
+  capped (but see finding 1 for the decompressed size).
+- robots.txt: size-capped, unreadable robots.txt is treated as "disallow all", the crawl delay
+  from robots.txt is capped.
+
+## Not covered
+
+- DNS rebinding (already documented as accepted, with egress rules as the mitigation).
+- Browser and dependency CVEs, `pip-audit` results (not re-run: slow network).
+- The Docker image and Hugging Face deployment (Phase 7; not in the repo yet).
+- A live LLM run; prompt-injection behaviour of the real model was not tested.
+
+---
+
+## Resolution (2026-12-17)
+
+Every finding was fixed in its own commit, by the author of Phase 6, after this review. Each fix
+has a regression test that was run against the code *before* the fix and failed there (for 3,
+by switching the new helper back to the page's own world; for 6, by removing the script
+timeout). The full suite passed before each commit.
+
+| # | Finding | Fix | Regression test | Commit |
+|---|---------|-----|-----------------|--------|
+| 1 | Gzip bomb in a sitemap | Streamed decompression with a cap on the decompressed size (`gunzip_capped`) | `test_urls_robots_sitemap.py::test_gzip_bomb_sitemap_is_rejected_without_inflating_it` (peak memory) | `aabe579` |
+| 2 | WebRTC TURN over TCP | Init script removes `RTCPeerConnection` and related constructors in every frame, also on new iframe windows; `window.open` returns `null` (popups through forms are still closed by the guard) | `test_browser_sandbox.py::test_webrtc_turn_over_tcp_opens_no_connection` (local TCP listener, main page, iframe, popup) | `a014c65` |
+| 3 | Page can fake axe, keyboard and verifier results | All AccessAgent page scripts, axe-core included, run in a CDP isolated world (`accessagent/isolated_world.py`); the page's `window.axe`, `window.__accessagentKb` and tampered built-ins are invisible to them | `test_isolated_world.py` with `fake_results.html` | `129f5b5` |
+| 4 | Size cap after full buffering | The guard downloads responses itself with httpx, streamed: refused on `Content-Length`, stopped at the cap while reading, at most 8 in flight, whole-response deadline; Set-Cookie and redirects kept | `test_guard_streaming.py` (server counts bytes sent: 40 MB before, under 8 MB after) | `31fb2e9` |
+| 5 | Page-controlled IDs as file names | IDs must match `e\d{1,6}`, duplicates dropped; evidence path must resolve inside the evidence folder; write errors no longer lose the page's vision results | `test_vision_rules.py::test_page_supplied_candidate_ids_are_validated`, `::test_evidence_is_only_written_inside_the_evidence_folder` | `f0e22a1` |
+| 6 | One client keeps the worker busy | Timeout on every page script (`PAGE_TIMEOUT_SECONDS` x 2), page marked hung after one timeout; crawler links/title read the same way; fix and verify stop at their own deadline; per-IP scan-time budget `API_SCAN_SECONDS_PER_HOUR_PER_IP` (default 1800 s) | `test_hanging_page.py`, `test_api_abuse.py::test_worker_time_budget_window`, `::test_api_refuses_a_client_that_used_its_scan_time` | `aa519ec` |
+| 7 | DNS oracle in error messages | `UnsafeUrlError.public`: fixed reasons without addresses or resolver errors for API users and `skipped[].detail`; details only in the log; refused requests count against the hourly limit | `test_api_abuse.py::test_refused_addresses_do_not_reveal_internal_dns` | `5da91a4` |
+| 8 | Per-IP limits: IPv6 and proxies | IPv6 clients keyed by /64 (IPv4-mapped unwrapped); `TRUSTED_PROXY_HOPS` picks the right `X-Forwarded-For` entry | `test_api_abuse.py::test_ipv6_clients_share_limits_per_64`, `::test_client_key_with_proxy_hops` | `5bb804e` |
+| 9 | Disk growth | `API_KEEP_SCANS_DAYS` (default 30) deletes finished scans and folders (at startup and after each scan) and old usage rows; full-page screenshots cut at 12,000 px; expired LLM cache files deleted | `test_retention.py` | `0df2c72` |
+| 10 | Claims not backed by the code | `SECURITY.md` and `docs/THREAT_MODEL.md` corrected: rows 1.8, 1.12 and 2.4 rewritten, rows 1.15-1.18 and 2.8-2.10 added, the "cannot hide axe/keyboard findings" sentence removed, "every protection has tests" replaced | - (documentation) | finding-10 commit (see `git log`) |
+
+**Not fully fixed (documented instead):**
+
+- **2 (WebRTC):** the removal is a page-level init script. It covers the main page, every frame
+  and new iframe windows (tested), but it is not a network-level control. Network egress rules
+  in the deployment remain the backstop, as for DNS rebinding.
+- **3 (isolation):** our scripts are protected, the DOM is not: a site can still serve the
+  scanner different markup than it serves people (cloaking).
+- **4 (size cap):** the guard's own HTTP client resolves names separately from the safety check,
+  so DNS rebinding is unchanged (already accepted, egress rules).
+- **6 (time):** the hard timeout is still 2 x `SCAN_TIMEOUT_SECONDS` + 60 s, but only as a
+  backstop; the stages now stop themselves. A hanging page costs one script timeout per stage.
+- **8 (proxies):** what address the app sees on Hugging Face Spaces can only be checked on the
+  real deployment (Phase 7). Until then the documented default (`TRUST_PROXY_HEADERS=false`)
+  means all users behind the platform's proxy share one set of per-IP limits.
