@@ -1,7 +1,7 @@
 # Independent security review (Phase 6)
 
 - **Date:** 2026-12-16
-- **Commit reviewed:** `41a1f98` (main, clean tree)
+- **Commit reviewed:** `c2e1ff7` (main, clean tree)
 - **Reviewer:** a separate Claude Code session with no shared context with the author of Phase 6.
   It started from the code and docs only.
 - **Scope:** everything under `src/accessagent/`, `SECURITY.md`, `docs/THREAT_MODEL.md`.
@@ -433,16 +433,16 @@ timeout). The full suite passed before each commit.
 
 | # | Finding | Fix | Regression test | Commit |
 |---|---------|-----|-----------------|--------|
-| 1 | Gzip bomb in a sitemap | Streamed decompression with a cap on the decompressed size (`gunzip_capped`) | `test_urls_robots_sitemap.py::test_gzip_bomb_sitemap_is_rejected_without_inflating_it` (peak memory) | `aabe579` |
-| 2 | WebRTC TURN over TCP | Init script removes `RTCPeerConnection` and related constructors in every frame, also on new iframe windows; `window.open` returns `null` (popups through forms are still closed by the guard) | `test_browser_sandbox.py::test_webrtc_turn_over_tcp_opens_no_connection` (local TCP listener, main page, iframe, popup) | `a014c65` |
-| 3 | Page can fake axe, keyboard and verifier results | All AccessAgent page scripts, axe-core included, run in a CDP isolated world (`accessagent/isolated_world.py`); the page's `window.axe`, `window.__accessagentKb` and tampered built-ins are invisible to them | `test_isolated_world.py` with `fake_results.html` | `129f5b5` |
-| 4 | Size cap after full buffering | The guard downloads responses itself with httpx, streamed: refused on `Content-Length`, stopped at the cap while reading, at most 8 in flight, whole-response deadline; Set-Cookie and redirects kept | `test_guard_streaming.py` (server counts bytes sent: 40 MB before, under 8 MB after) | `31fb2e9` |
-| 5 | Page-controlled IDs as file names | IDs must match `e\d{1,6}`, duplicates dropped; evidence path must resolve inside the evidence folder; write errors no longer lose the page's vision results | `test_vision_rules.py::test_page_supplied_candidate_ids_are_validated`, `::test_evidence_is_only_written_inside_the_evidence_folder` | `f0e22a1` |
-| 6 | One client keeps the worker busy | Timeout on every page script (`PAGE_TIMEOUT_SECONDS` x 2), page marked hung after one timeout; crawler links/title read the same way; fix and verify stop at their own deadline; per-IP scan-time budget `API_SCAN_SECONDS_PER_HOUR_PER_IP` (default 1800 s) | `test_hanging_page.py`, `test_api_abuse.py::test_worker_time_budget_window`, `::test_api_refuses_a_client_that_used_its_scan_time` | `aa519ec` |
-| 7 | DNS oracle in error messages | `UnsafeUrlError.public`: fixed reasons without addresses or resolver errors for API users and `skipped[].detail`; details only in the log; refused requests count against the hourly limit | `test_api_abuse.py::test_refused_addresses_do_not_reveal_internal_dns` | `5da91a4` |
-| 8 | Per-IP limits: IPv6 and proxies | IPv6 clients keyed by /64 (IPv4-mapped unwrapped); `TRUSTED_PROXY_HOPS` picks the right `X-Forwarded-For` entry | `test_api_abuse.py::test_ipv6_clients_share_limits_per_64`, `::test_client_key_with_proxy_hops` | `5bb804e` |
-| 9 | Disk growth | `API_KEEP_SCANS_DAYS` (default 30) deletes finished scans and folders (at startup and after each scan) and old usage rows; full-page screenshots cut at 12,000 px; expired LLM cache files deleted | `test_retention.py` | `0df2c72` |
-| 10 | Claims not backed by the code | `SECURITY.md` and `docs/THREAT_MODEL.md` corrected: rows 1.8, 1.12 and 2.4 rewritten, rows 1.15-1.18 and 2.8-2.10 added, the "cannot hide axe/keyboard findings" sentence removed, "every protection has tests" replaced | - (documentation) | `9b60857` |
+| 1 | Gzip bomb in a sitemap | Streamed decompression with a cap on the decompressed size (`gunzip_capped`) | `test_urls_robots_sitemap.py::test_gzip_bomb_sitemap_is_rejected_without_inflating_it` (peak memory) | `d0aea76` |
+| 2 | WebRTC TURN over TCP | Init script removes `RTCPeerConnection` and related constructors in every frame, also on new iframe windows; `window.open` returns `null` (popups through forms are still closed by the guard) | `test_browser_sandbox.py::test_webrtc_turn_over_tcp_opens_no_connection` (local TCP listener, main page, iframe, popup) | `f07ea09` |
+| 3 | Page can fake axe, keyboard and verifier results | All AccessAgent page scripts, axe-core included, run in a CDP isolated world (`accessagent/isolated_world.py`); the page's `window.axe`, `window.__accessagentKb` and tampered built-ins are invisible to them | `test_isolated_world.py` with `fake_results.html` | `ba3ba21` |
+| 4 | Size cap after full buffering | The guard downloads responses itself with httpx, streamed: refused on `Content-Length`, stopped at the cap while reading, at most 8 in flight, whole-response deadline; Set-Cookie and redirects kept | `test_guard_streaming.py` (server counts bytes sent: 40 MB before, under 8 MB after) | `eaa2eb4` |
+| 5 | Page-controlled IDs as file names | IDs must match `e\d{1,6}`, duplicates dropped; evidence path must resolve inside the evidence folder; write errors no longer lose the page's vision results | `test_vision_rules.py::test_page_supplied_candidate_ids_are_validated`, `::test_evidence_is_only_written_inside_the_evidence_folder` | `f91bbc5` |
+| 6 | One client keeps the worker busy | Timeout on every page script (`PAGE_TIMEOUT_SECONDS` x 2), page marked hung after one timeout; crawler links/title read the same way; fix and verify stop at their own deadline; per-IP scan-time budget `API_SCAN_SECONDS_PER_HOUR_PER_IP` (default 1800 s) | `test_hanging_page.py`, `test_api_abuse.py::test_worker_time_budget_window`, `::test_api_refuses_a_client_that_used_its_scan_time` | `91bc803` |
+| 7 | DNS oracle in error messages | `UnsafeUrlError.public`: fixed reasons without addresses or resolver errors for API users and `skipped[].detail`; details only in the log; refused requests count against the hourly limit | `test_api_abuse.py::test_refused_addresses_do_not_reveal_internal_dns` | `dcc11b5` |
+| 8 | Per-IP limits: IPv6 and proxies | IPv6 clients keyed by /64 (IPv4-mapped unwrapped); `TRUSTED_PROXY_HOPS` picks the right `X-Forwarded-For` entry | `test_api_abuse.py::test_ipv6_clients_share_limits_per_64`, `::test_client_key_with_proxy_hops` | `e2a5306` |
+| 9 | Disk growth | `API_KEEP_SCANS_DAYS` (default 30) deletes finished scans and folders (at startup and after each scan) and old usage rows; full-page screenshots cut at 12,000 px; expired LLM cache files deleted | `test_retention.py` | `5ee13cb` |
+| 10 | Claims not backed by the code | `SECURITY.md` and `docs/THREAT_MODEL.md` corrected: rows 1.8, 1.12 and 2.4 rewritten, rows 1.15-1.18 and 2.8-2.10 added, the "cannot hide axe/keyboard findings" sentence removed, "every protection has tests" replaced | - (documentation) | `2480a48` |
 
 **Not fully fixed (documented instead):**
 
@@ -463,8 +463,8 @@ timeout). The full suite passed before each commit.
 
 ## Re-check (2026-12-17)
 
-The same reviewer checked the fixes against `main` at `9cc73e7` (the twelve commits from
-`aabe579` to `9cc73e7`). Method as before: read every changed file, repeat the original
+The same reviewer checked the fixes against `main` at `6010053` (the twelve commits from
+`d0aea76` to `6010053`). Method as before: read every changed file, repeat the original
 experiments with the new code, and try to get around each fix. Everything ran against
 `127.0.0.1` with the installed Edge (`BROWSER_CHANNEL` from settings), using the real
 `new_context`, `RequestGuard`, isolated world and agents. No code was changed. The full
@@ -590,12 +590,12 @@ N4: 1,001 keys kept). The full suite passed before each commit (324 tests at the
 
 | # | Problem | Fix | Regression test | Commit |
 |---|---------|-----|-----------------|--------|
-| N1 | Compressed responses expand in memory before the size check | The guard reads raw bytes (`aiter_raw`) and decodes gzip/deflate itself (`_CappedDecoder`), never producing more than the remaining cap per step; other encodings are refused | `test_guard_streaming.py::test_compressed_responses_are_capped_while_decoding` (eight 100 MB gzip bombs, peak memory under 40 MiB), `::test_capped_decoder_*` | `59d5cac` |
-| N2 | Verifier keyboard re-check can hang until the hard timeout | `press_key` puts the script timeout on every key press and marks the page hung; `_press` no longer hides `PageHungError` as a navigation; each page's re-test in the verifier is bounded by the fix/verify deadline; an empty timeout message no longer crashes the note | `test_hanging_page.py::test_keyboard_walk_stops_on_a_page_that_freezes_on_focus` (`focus_hang.html`), `::test_verify_stops_at_the_stage_deadline` | `cb1bbfc` |
-| N3 | Screenshot size: width ignored | `MAX_SCREENSHOT_PIXELS` (30 Mpx) for every screenshot: `crop_regions` uses one full-page shot only within the budget, `full_page_screenshot` and `crop_element` are cut to it | `test_retention.py::test_wide_page_screenshots_stay_within_the_pixel_budget` (`wide.html`) | `6ee955a` |
-| 8 | IPv6 /64 too small | IPv6 clients are keyed by /56; a DEBUG log line ("Client address check") shows the socket address, `X-Forwarded-For` entries and chosen key for the deployment check (`docs/DEPLOY.md`, step 4) | `test_api_abuse.py::test_ipv6_clients_share_limits_per_56`, `::test_client_key_with_proxy_hops`, `::test_client_address_check_is_logged_at_debug_only` | `fa8c92e` |
-| 7 | Two messages reveal whether an internal name exists | One public message for both cases | `test_api_abuse.py::test_refused_addresses_do_not_reveal_internal_dns` | `c661e23` |
-| N4 | `WorkerTimeBudget` keeps every key | Keys with nothing in the window are purged on each `add` | `test_api_abuse.py::test_worker_time_budget_forgets_clients_that_do_not_return` | `d352f13` |
+| N1 | Compressed responses expand in memory before the size check | The guard reads raw bytes (`aiter_raw`) and decodes gzip/deflate itself (`_CappedDecoder`), never producing more than the remaining cap per step; other encodings are refused | `test_guard_streaming.py::test_compressed_responses_are_capped_while_decoding` (eight 100 MB gzip bombs, peak memory under 40 MiB), `::test_capped_decoder_*` | `e218692` |
+| N2 | Verifier keyboard re-check can hang until the hard timeout | `press_key` puts the script timeout on every key press and marks the page hung; `_press` no longer hides `PageHungError` as a navigation; each page's re-test in the verifier is bounded by the fix/verify deadline; an empty timeout message no longer crashes the note | `test_hanging_page.py::test_keyboard_walk_stops_on_a_page_that_freezes_on_focus` (`focus_hang.html`), `::test_verify_stops_at_the_stage_deadline` | `3c2e39e` |
+| N3 | Screenshot size: width ignored | `MAX_SCREENSHOT_PIXELS` (30 Mpx) for every screenshot: `crop_regions` uses one full-page shot only within the budget, `full_page_screenshot` and `crop_element` are cut to it | `test_retention.py::test_wide_page_screenshots_stay_within_the_pixel_budget` (`wide.html`) | `b200cbc` |
+| 8 | IPv6 /64 too small | IPv6 clients are keyed by /56; a DEBUG log line ("Client address check") shows the socket address, `X-Forwarded-For` entries and chosen key for the deployment check (`docs/DEPLOY.md`, step 4) | `test_api_abuse.py::test_ipv6_clients_share_limits_per_56`, `::test_client_key_with_proxy_hops`, `::test_client_address_check_is_logged_at_debug_only` | `82638b2` |
+| 7 | Two messages reveal whether an internal name exists | One public message for both cases | `test_api_abuse.py::test_refused_addresses_do_not_reveal_internal_dns` | `3520965` |
+| N4 | `WorkerTimeBudget` keeps every key | Keys with nothing in the window are purged on each `add` | `test_api_abuse.py::test_worker_time_budget_forgets_clients_that_do_not_return` | `aad6605` |
 | 10 | Three sentences overstated the code | `SECURITY.md` and `docs/THREAT_MODEL.md` (rows 1.12, 1.17, 2.4, 2.8, 2.9, 2.10) now describe the fixes above and the remaining limits | - (documentation) | this commit ("Correct security docs after the re-check fixes") |
 
 **Still not fully fixed (documented in `SECURITY.md`, residual risks):**

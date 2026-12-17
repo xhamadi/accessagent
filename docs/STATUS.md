@@ -27,7 +27,7 @@ without the fix; the table at the end of `SECURITY_REVIEW.md` maps finding -> fi
 9. **Disk growth**: old scans deleted after 30 days, screenshot height capped, cache pruned.
 10. `SECURITY.md` / `THREAT_MODEL.md` corrected; limits that remain are documented.
 
-Tests: 313 passed (2 live deselected), ruff clean. Commits `aabe579` .. `0df2c72`, plus `9b60857`
+Tests: 313 passed (2 live deselected), ruff clean. Commits `d0aea76` .. `5ee13cb`, plus `2480a48`
 documentation commit. Phase 6 is now complete in `docs/PLAN.md`.
 
 **Real-site LLM benchmark:** day 2 ran in the background and finished: all 25 sites are done
@@ -38,13 +38,13 @@ and a write-up.
 
 **Re-check fixes** (one commit each, regression test failed before each fix, full suite
 passed before each commit; 324 tests at the end, ruff clean):
-- N1 `59d5cac`: the guard decodes gzip/deflate itself with the cap applied per step (594 MiB peak -> under 40 MiB).
-- N2 `cb1bbfc`: timeout on every key press; each verify page bounded by the stage deadline.
-- N3 `6ee955a`: every screenshot limited to 30 megapixels (a wide page gave 186 Mpx).
-- 8 `fa8c92e`: IPv6 limits per /56; DEBUG "Client address check" log for the deployment check.
-- 7 `c661e23`: one public message for every refused host.
-- N4 `d352f13`: scan-time budget forgets clients that do not return.
-- Docs `40b27de`: SECURITY.md, THREAT_MODEL.md and the re-check Resolution table.
+- N1 `e218692`: the guard decodes gzip/deflate itself with the cap applied per step (594 MiB peak -> under 40 MiB).
+- N2 `3c2e39e`: timeout on every key press; each verify page bounded by the stage deadline.
+- N3 `b200cbc`: every screenshot limited to 30 megapixels (a wide page gave 186 Mpx).
+- 8 `82638b2`: IPv6 limits per /56; DEBUG "Client address check" log for the deployment check.
+- 7 `3520965`: one public message for every refused host.
+- N4 `aad6605`: scan-time budget forgets clients that do not return.
+- Docs `9ba585c`: SECURITY.md, THREAT_MODEL.md and the re-check Resolution table.
 - Not fully fixed (documented): one client can still use ~half of the single worker; a /48 IPv6
   customer has 256 keys; the proxy check needs the real deployment.
 
@@ -100,8 +100,8 @@ for admissions reviewers, `docs/DEPLOY.md`. **Not verified:** the Docker image w
 7. **pip-audit**: runtime dependencies clean; the venv's old `setuptools` upgraded.
 8. **SECURITY.md** written and linked from the README.
 
-Tests: 289 passed (2 live tests deselected), ruff clean. Commits: `f5d654a`, `b6c53bb`,
-`6501cc2`, `c426c95`, `df3c67d`, `90a1233` and the final part 7/8 commit.
+Tests: 289 passed (2 live tests deselected), ruff clean. Commits: `8f171fd`, `e7b313f`,
+`1670d7b`, `1ebecce`, `845edb0`, `13f394f` and the final part 7/8 commit.
 
 **Real-site LLM benchmark, day 1** (ran in the background, untouched): stopped as planned at
 132 of 150 calls, 16 of 25 sites processed. Continue tomorrow with the same command.
@@ -126,7 +126,7 @@ Tests: 289 passed (2 live tests deselected), ruff clean. Commits: `f5d654a`, `b6
    for about 3 days; the runner keeps a daily ledger and resumes. Real-site results are reported
    in aggregate only (`docs/EVALUATION.md`).
 
-Tests: 216 passed (1 live test deselected), ruff clean. Commits: `3d11e1d`, `2027df6` and the
+Tests: 216 passed (1 live test deselected), ruff clean. Commits: `c079211`, `1804e93` and the
 final Task 2/3 commit.
 
 **Later the same day: real sites without the LLM.** 18 of 25 sites scanned (4 block crawlers
@@ -147,8 +147,8 @@ rule-based fixes verified (85%). Reported in aggregate in `docs/EVALUATION.md`.
    first draft of `docs/EVALUATION.md`. Without the LLM: axe-core alone found 22/50, AccessAgent
    31/50 (precision 97%). With a partial LLM run: 35/50.
 
-Tests: 207 passed (1 live test deselected), ruff clean. Five commits: `cb8e18d`, `f5913e8`,
-`8fe36e6`, `990633e`, `823456a`.
+Tests: 207 passed (1 live test deselected), ruff clean. Five commits: `4a80717`, `e6bd22b`,
+`d7ecd77`, `558f1f6`, `e7d264b`.
 
 **How to run** (PowerShell, project root):
 
@@ -368,8 +368,8 @@ web UI, use `accessagent serve --allow-localhost`.
 - Tests: 289 passed (2 live deselected), ruff clean.
 
 ### Security review fixes (2026-12-17)
-- Findings 1-9 fixed in `aabe579`, `a014c65`, `129f5b5`, `31fb2e9`, `f0e22a1`, `aa519ec`,
-  `5da91a4`, `5bb804e`, `0df2c72`; finding 10 (docs) in `9b60857`. Full suite and
+- Findings 1-9 fixed in `d0aea76`, `f07ea09`, `ba3ba21`, `eaa2eb4`, `f91bbc5`, `91bc803`,
+  `dcc11b5`, `e2a5306`, `5ee13cb`; finding 10 (docs) in `2480a48`. Full suite and
   ruff before each commit; test count 291 -> 313.
 - Problems: two flaky browser tests under CPU load. The sandbox test was made deterministic
   (its fetch loop now starts after `load`); the vision test passed on re-run. The finding 6
