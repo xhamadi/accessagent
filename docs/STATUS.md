@@ -1,5 +1,14 @@
 # Status log
 
+## Real-site LLM benchmark written up (2026-12-17)
+
+`real_sites.py --summarize`: 16 of 25 sites with the vision LLM (43 pages, 225 calls over two
+days). Median issues per site: axe-core 9.5, AccessAgent 36. 324 extra findings (54 vision,
+270 keyboard) on all 16 sites. Fixes: 311 of 361 verified (86%); LLM fixes 92%, rule-based 83%.
+Median 283 s per site. Written up in `docs/EVALUATION.md` (aggregate only, no site names);
+summary committed as `benchmark/results/real-summary-llm.json`. Not yet known: whether the
+extra findings are correct; that needs the manual review below.
+
 ## Summary of the security review fixes (2026-12-17)
 
 An independent session reviewed Phase 6 (`docs/SECURITY_REVIEW.md`): 2 High, 4 Medium, 3 Low,
@@ -27,8 +36,10 @@ and a write-up.
 
 ## Needs Hammad (updated 2026-12-17)
 
-- **Real-site LLM results**: all 25 sites done. Say when you want the summary and write-up
-  (`benchmark\real_sites.py --summarize`, no LLM calls).
+- **Manual review of the real-site vision findings**: 40 of 54, in
+  `benchmark\results\real\review-sample.csv` (git-ignored; it names sites). Mark each one
+  correct / wrong; that gives the only precision estimate for real sites. Same for a sample of
+  keyboard findings ("focus not visible").
 - **Phase 7 deployment check**: on Hugging Face Spaces, look at the real `X-Forwarded-For`
   header and set `TRUST_PROXY_HEADERS` / `TRUSTED_PROXY_HOPS`; with the default `false`, all
   users behind the platform proxy share one set of per-IP limits. Also add network egress

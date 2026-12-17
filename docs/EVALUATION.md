@@ -222,6 +222,65 @@ screen" as its own rule (`keyboard-focus-offscreen`); there these cases count un
 visible" and got an outline fix. Issue totals are the same either way. The LLM run will rescan all
 sites with one version.
 
+### Results with the vision LLM (`gemini-3.5-flash-lite`), run 2026-12-16/17
+
+Command: `real_sites.py --llm --fix --daily-budget 150 --page-timeout 90`, with
+`GEMINI_VISION_MODEL=gemini-3.5-flash-lite` (the model of the seeded benchmark), spread over two
+days by the budget ledger: 132 calls on day 1, 93 on day 2, **225 in total** (3 cache hits).
+Summary: `benchmark/results/real-summary-llm.json`. All sites were scanned again; nothing was
+reused from the no-LLM run.
+
+**Coverage.** 16 of 25 sites gave results (43 pages). Excluded: robots.txt 4, HTTP 403 (bot
+protection) 2, start page did not load within 90 s 3. Two more sites than in the no-LLM run
+timed out; that run had an extra `--retry-timeouts` pass, this one did not (it would cost LLM
+calls). So the two runs cover overlapping but not identical sets of sites, and their totals
+should not be compared directly.
+
+| | axe-core only | AccessAgent (axe + keyboard + vision) |
+|---|---:|---:|
+| issues, median per site | 9.5 | 36 |
+| issues, total | 782 | 1106 |
+
+- **Extra findings:** 324 issues came only from the vision or keyboard agent, on all 16 sites.
+  - **Vision: 54** (about 1 per page): unhelpful alt text 31 (1.1.1), unclear button labels
+    10 (2.4.6), unclear link purpose 8 (2.4.4), unclear form labels 3 (3.3.2), low contrast of
+    text over images 2 (1.4.3). The filter in front of the LLM is strict on purpose: elements
+    axe-core already reports are not sent, and only suspicious candidates are.
+  - **Keyboard: 270**: focus not visible 181, unreachable control 37, focus off screen 30, skip
+    link 16, positive tabindex 6. Same caveat as above: not yet manually confirmed.
+- **Fixes:** 364 fixes, **311 verified, 50 failed, 3 not checkable (verification rate 86%)**.
+  By method: LLM-written fixes 110 of 119 verified (92%); rule-based fixes 201 of 242 (83%).
+  As in the no-LLM run, most rule-based failures are focus fixes for links in collapsed menus.
+  On one site the per-scan cap of 30 LLM calls was reached, and the remaining issues got no fix.
+- **Reliability:** 6 failed LLM calls in total; on one site vision stopped after two failures
+  in a row (the circuit breaker), and the scan continued without it. No daily quota was hit.
+- **Time:** median 283 s per site for up to 3 pages (no-LLM: 138 s), mostly waiting for the
+  model under the free tier's per-minute limit, on a slow connection.
+
+By category (only categories with at least 3 scanned sites):
+
+| Category | Sites scanned | Median issues, axe only | Median issues, AccessAgent | LLM calls |
+|---|---:|---:|---:|---:|
+| government | 3 of 5 | 0 | 4 | 27 |
+| education | 4 of 5 | 37.5 | 85.5 | 55 |
+| NGO | 3 of 4 | 1 | 48 | 38 |
+| open source | 3 of 3 | 23 | 61 | 40 |
+
+News (2 of 4 sites) and e-commerce (1 of 4) are left out of the table: too few sites. Their
+calls (44 and 21) make up the rest of the 225.
+
+**What this does and does not show.** AccessAgent reports clearly more than axe-core on every
+scanned site, and most of its fixes survive a re-test in the browser. It does **not** yet show
+that the extra findings are correct: on real sites there is no ground truth. The precision of
+the vision findings will come from the manual review of 40 of the 54 (a random sample, seed 7,
+in the git-ignored `benchmark/results/real/review-sample.csv`); the keyboard findings need a
+review sample too. Until then, the seeded-site precision (98%) is the only measured precision,
+and it is optimistic (same author for site and tool).
+
+**Code version.** The LLM run used the code from before the independent security review's
+fixes (scans started before those commits). Those fixes change how scripts are run and
+limited, not the audit rules.
+
 ### LLM budget plan (Gemini free tier)
 
 Free-tier limits are per model and change over time. The plan therefore does not depend on exact
@@ -266,6 +325,6 @@ To reduce cost further, use `--max-pages 2`, or `--fix` only in the no-LLM run.
 - [x] Full LLM run over all pages (done 2026-12-15 with `gemini-3.5-flash-lite`).
 - [ ] Optional: repeat the LLM run with `gemini-3.8-flash` when it is not overloaded, to compare models.
 - [x] Real-site run without the LLM (2026-12-15, 18 of 25 sites).
-- [ ] Real-site LLM run (`real_sites.py --llm`, budget plan above). Report it in aggregate only.
+- [x] Real-site LLM run (2026-12-16/17, 16 of 25 sites, 225 LLM calls). Reported in aggregate only.
 - [ ] Manual review of a sample of keyboard findings on real sites (focus not visible).
 - [ ] Manual review of a sample of LLM-reported issues on real sites to estimate false positives.
