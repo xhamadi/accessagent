@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import zlib
 from dataclasses import dataclass, field
 from urllib.parse import urljoin
 
@@ -40,7 +41,7 @@ _DROP_REQUEST_HEADERS = {
     "connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te",
     "trailer", "host", "content-length", "accept-encoding",
 }  # fmt: skip
-# Response headers that no longer apply: httpx has already decoded and de-chunked the body.
+# Response headers that no longer apply: the guard has decoded and de-chunked the body.
 _DROP_RESPONSE_HEADERS = {
     "connection", "keep-alive", "transfer-encoding", "content-encoding", "content-length",
 }  # fmt: skip
@@ -192,7 +193,45 @@ SKIP_LABELS = {
     "request_limit": "requests over the per-scan limit aborted",
     "byte_limit": "requests over the per-scan download limit aborted",
     "popup": "popup windows closed",
+    "encoding": "responses with an unsupported or broken encoding aborted",
 }
+
+
+class _CappedDecoder:
+    """Decodes a ``gzip`` or ``deflate`` body chunk by chunk, never producing more than asked.
+
+    ``decode(raw, room)`` returns at most ``room + 1`` bytes, so the caller can tell that the
+    body is over its cap without the rest of it ever being inflated.
+    """
+
+    def __init__(self, encoding: str) -> None:
+        name = encoding.strip().lower()
+        self._raw_deflate_tried = False
+        if name in ("", "identity"):
+            self._inflater = None
+        elif name in ("gzip", "x-gzip"):
+            self._inflater = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        elif name == "deflate":
+            self._inflater = zlib.decompressobj(zlib.MAX_WBITS)
+        else:  # br, zstd, chained encodings: we never ask for them
+            raise _Refused("encoding")
+
+    def decode(self, raw: bytes, room: int) -> bytes:
+        if self._inflater is None:
+            return raw
+        limit = max(room, 0) + 1
+        try:
+            return self._inflater.decompress(raw, limit)
+        except zlib.error:
+            # Some servers send raw deflate without the zlib header.
+            if self._raw_deflate_tried or self._inflater.unused_data:
+                raise _Refused("encoding") from None
+            self._raw_deflate_tried = True
+            self._inflater = zlib.decompressobj(-zlib.MAX_WBITS)
+            try:
+                return self._inflater.decompress(raw, limit)
+            except zlib.error:
+                raise _Refused("encoding") from None
 
 
 def _response_headers(headers: httpx.Headers) -> dict[str, str]:
@@ -319,7 +358,7 @@ class RequestGuard:
             for name, value in (await request.all_headers()).items()
             if not name.startswith(":") and name.lower() not in _DROP_REQUEST_HEADERS
         }
-        sent["accept-encoding"] = "gzip, deflate"  # what httpx can decode
+        sent["accept-encoding"] = "gzip, deflate"  # what _CappedDecoder can decode
         stats, limits = self.stats, self.limits
         outgoing = self._client.build_request(
             request.method, request.url, headers=sent, content=request.post_data_buffer
@@ -338,9 +377,13 @@ class RequestGuard:
             declared = response.headers.get("content-length", "")
             if declared.isdigit() and int(declared) > limits.max_response_bytes:
                 raise _Refused("too_large")
+            decoder = _CappedDecoder(response.headers.get("content-encoding", ""))
             chunks: list[bytes] = []
             size = 0
-            async for chunk in response.aiter_bytes():
+            # Raw bytes, decoded here: httpx would inflate a whole network read at once, so a
+            # small gzip body could expand to many MB before the size check (re-check N1).
+            async for raw in response.aiter_raw():
+                chunk = decoder.decode(raw, limits.max_response_bytes - size)
                 size += len(chunk)
                 stats.bytes += len(chunk)
                 if size > limits.max_response_bytes:
