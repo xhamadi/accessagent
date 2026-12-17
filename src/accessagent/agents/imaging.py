@@ -21,6 +21,9 @@ MAX_CROP_W = 900
 MAX_CROP_H = 500
 # Taller pages are cropped element by element (a huge full-page PNG costs more than it saves).
 MAX_FULL_PAGE_PX = 12000
+# Pixel budget for any one screenshot (width x height), so a very wide page cannot make one
+# huge PNG either (12,000 x 12,000 would be 144 Mpx, about 576 MB as a canvas).
+MAX_SCREENSHOT_PIXELS = 30_000_000
 
 
 @dataclass(frozen=True)
@@ -84,13 +87,13 @@ class ImageShrinker:
 
 
 async def full_page_screenshot(page: PlaywrightPage, path: Path) -> None:
-    """Full-page PNG, cut at ``MAX_FULL_PAGE_PX`` so a very tall page cannot fill the disk."""
+    """Full-page PNG, cut at ``MAX_FULL_PAGE_PX`` per side and ``MAX_SCREENSHOT_PIXELS`` in all."""
     size = await page_eval(
         page,
         "() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]",
     )
     width = max(1, min(int(size[0]), MAX_FULL_PAGE_PX))
-    height = max(1, min(int(size[1]), MAX_FULL_PAGE_PX))
+    height = max(1, min(int(size[1]), MAX_FULL_PAGE_PX, MAX_SCREENSHOT_PIXELS // width))
     await page.screenshot(
         path=path,
         full_page=True,
@@ -104,8 +107,10 @@ async def crop_element(page: PlaywrightPage, box: Box, *, margin: tuple[float, f
         page, "() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]"
     )
     clip = box.expanded(margin[0], margin[1], float(size[0]), float(size[1]))
+    width = max(1.0, min(clip.w, MAX_FULL_PAGE_PX))
+    height = max(1.0, min(clip.h, MAX_FULL_PAGE_PX, MAX_SCREENSHOT_PIXELS / width))
     return await page.screenshot(
-        clip={"x": clip.x, "y": clip.y, "width": clip.w, "height": clip.h},
+        clip={"x": clip.x, "y": clip.y, "width": width, "height": height},
         full_page=True,
         type="png",
         animations="disabled",
@@ -148,7 +153,8 @@ async def crop_regions(
         page, "() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]"
     )
     clips = [box.expanded(m[0], m[1], float(size[0]), float(size[1])) for box, m in regions]
-    if size[1] <= MAX_FULL_PAGE_PX:
+    # One full-page screenshot is cheaper than many, but only while it stays small.
+    if size[1] <= MAX_FULL_PAGE_PX and size[0] * size[1] <= MAX_SCREENSHOT_PIXELS:
         try:
             png = await page.screenshot(
                 full_page=True, type="png", animations="disabled", caret="hide", scale="css"

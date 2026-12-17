@@ -13,7 +13,14 @@ import pytest
 from fastapi.testclient import TestClient
 from playwright.async_api import async_playwright
 
-from accessagent.agents.imaging import MAX_FULL_PAGE_PX, full_page_screenshot
+from accessagent.agents.imaging import (
+    MAX_FULL_PAGE_PX,
+    MAX_SCREENSHOT_PIXELS,
+    Box,
+    ImageShrinker,
+    crop_regions,
+    full_page_screenshot,
+)
 from accessagent.api.app import create_app
 from accessagent.browser import launch_browser, new_context
 from accessagent.config import Settings
@@ -90,3 +97,43 @@ async def test_full_page_screenshot_height_is_capped(
     _width, height = struct.unpack(">II", path.read_bytes()[16:24])  # PNG IHDR
     assert height <= MAX_FULL_PAGE_PX
     assert height >= MAX_FULL_PAGE_PX - 50
+
+
+@pytest.mark.browser
+async def test_wide_page_screenshots_stay_within_the_pixel_budget(
+    site_server: SiteServer, test_settings: Settings, tmp_path: Path
+) -> None:
+    """Regression (re-check N3): crop_regions took a full-width 180 Mpx screenshot."""
+    sizes: list[tuple[int, int]] = []
+    path = tmp_path / "shot.png"
+    async with async_playwright() as playwright:
+        browser = await launch_browser(playwright, test_settings)
+        try:
+            context = await new_context(browser, test_settings)
+            page = await context.new_page()
+            await page.goto(site_server.url("/wide.html"))
+            original = page.screenshot
+
+            async def recording_screenshot(**kwargs):
+                png = await original(**kwargs)
+                sizes.append(struct.unpack(">II", png[16:24]))
+                return png
+
+            page.screenshot = recording_screenshot  # type: ignore[method-assign]
+            crops = await crop_regions(
+                page,
+                [(Box(8, 60, 50, 50), (10.0, 10.0))],
+                ImageShrinker(context),
+                max_px=200,
+                quality=0.7,
+            )
+            await full_page_screenshot(page, path)
+        finally:
+            await browser.close()
+    assert crops[0] is not None
+    assert sizes, "no screenshot was taken"
+    for width, height in sizes:
+        assert width * height <= MAX_SCREENSHOT_PIXELS, (width, height)
+    width, height = struct.unpack(">II", path.read_bytes()[16:24])
+    assert width * height <= MAX_SCREENSHOT_PIXELS
+    assert width <= MAX_FULL_PAGE_PX
