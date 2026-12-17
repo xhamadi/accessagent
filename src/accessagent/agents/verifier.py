@@ -14,6 +14,7 @@ change needs a script edit). Fixes are never applied to the real website.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from collections import defaultdict
@@ -109,9 +110,16 @@ class Verifier:
                 {"type": "verify_page", "url": page_url, "index": index, "total": len(by_page)}
             )
             try:
-                await self._verify_page(page_url, page_fixes, by_id)
+                if deadline is None:
+                    await self._verify_page(page_url, page_fixes, by_id)
+                else:
+                    # The whole page re-test (axe, vision, keyboard walk) within the stage
+                    # deadline: key presses on a frozen page would otherwise wait for ever.
+                    left = max(1.0, deadline - time.monotonic())
+                    await asyncio.wait_for(self._verify_page(page_url, page_fixes, by_id), left)
             except (PlaywrightError, TimeoutError) as exc:
-                note = f"page could not be re-tested ({str(exc).splitlines()[0][:120]})"
+                reason = (str(exc).splitlines() or ["scan time limit reached"])[0][:120]
+                note = f"page could not be re-tested ({reason})"
                 for fix in page_fixes:
                     _set(fix, "unverifiable", note)
 
@@ -156,7 +164,10 @@ class Verifier:
             if keyboard_fixes:  # last: it moves focus around the page
                 await self._recheck_keyboard(page, page_url, keyboard_fixes, issues)
         finally:
-            await page.close()
+            try:
+                await asyncio.wait_for(page.close(), 10)
+            except (PlaywrightError, TimeoutError):
+                logger.warning("Could not close the re-test page for %s", page_url)
 
     async def _recheck_axe(self, page: PlaywrightPage, fix: Fix, issue: Issue) -> None:
         try:

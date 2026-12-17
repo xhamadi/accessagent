@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Fixture shop - Focus hang</title></head>
+<body>
+  <!-- Freezes its main thread when focus reaches the second link (not linked). -->
+  <main>
+    <h1>Focus hang</h1>
+    <a href="/about.html">one</a>
+    <a href="/contact.html">two</a>
+  </main>
+  <script>
+    document.addEventListener('focusin', (e) => {
+      if (e.target.textContent === 'two') { for (;;) {} }
+    });
+  </script>
+</body>
+</html>

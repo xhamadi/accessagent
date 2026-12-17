@@ -140,6 +140,26 @@ def world(page: PlaywrightPage) -> IsolatedWorld:
     return found
 
 
+async def press_key(page: PlaywrightPage, key: str) -> None:
+    """``page.keyboard.press`` with the script timeout.
+
+    A key press waits for the page's key handlers, so a page that blocks its main thread when
+    a certain element gets focus would make it wait for ever. On timeout the page is marked
+    as hung, like a timed-out script.
+    """
+    found = world(page)
+    if found.hung:
+        raise PageHungError("Key press skipped: the page stopped responding earlier")
+    limit = script_timeout.get()
+    try:
+        await asyncio.wait_for(page.keyboard.press(key), limit)
+    except TimeoutError as exc:
+        found.hung = True
+        raise PageHungError(
+            f"Key press timed out after {limit:.0f} s (the page may block its main thread)"
+        ) from exc
+
+
 async def page_eval(
     page: PlaywrightPage, function: str, *args: Any, limit_seconds: float | None = None
 ) -> Any:

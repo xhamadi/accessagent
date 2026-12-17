@@ -23,7 +23,7 @@ from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page as PlaywrightPage
 
 from accessagent.agents.js_assets import page_function
-from accessagent.isolated_world import page_eval
+from accessagent.isolated_world import PageHungError, page_eval, press_key
 from accessagent.models import Issue, Severity
 from accessagent.wcag import WCAG22_AA, understanding_url
 
@@ -181,9 +181,11 @@ class KeyboardAgent:
         return result
 
     async def _press(self, page: PlaywrightPage, key: str) -> dict[str, Any]:
-        await page.keyboard.press(key)
+        await press_key(page, key)
         try:
             return await page_eval(page, "() => window.__accessagentKb.active()")
+        except PageHungError:
+            raise  # a frozen page is not a navigation: the caller must stop
         except PlaywrightError:
             # The page navigated (execution context destroyed) or the probe disappeared.
             return {"is_body": True, "href": "about:navigated"}
@@ -205,7 +207,7 @@ class KeyboardAgent:
             return None
         if not await stays_inside("Shift+Tab", 2 * len(cycle) + 1):
             return None
-        await page.keyboard.press("Escape")
+        await press_key(page, "Escape")
         if not await stays_inside("Tab", len(cycle) + 1):
             return "escape"
         return "hard"
