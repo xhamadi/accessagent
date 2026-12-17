@@ -442,7 +442,7 @@ timeout). The full suite passed before each commit.
 | 7 | DNS oracle in error messages | `UnsafeUrlError.public`: fixed reasons without addresses or resolver errors for API users and `skipped[].detail`; details only in the log; refused requests count against the hourly limit | `test_api_abuse.py::test_refused_addresses_do_not_reveal_internal_dns` | `5da91a4` |
 | 8 | Per-IP limits: IPv6 and proxies | IPv6 clients keyed by /64 (IPv4-mapped unwrapped); `TRUSTED_PROXY_HOPS` picks the right `X-Forwarded-For` entry | `test_api_abuse.py::test_ipv6_clients_share_limits_per_64`, `::test_client_key_with_proxy_hops` | `5bb804e` |
 | 9 | Disk growth | `API_KEEP_SCANS_DAYS` (default 30) deletes finished scans and folders (at startup and after each scan) and old usage rows; full-page screenshots cut at 12,000 px; expired LLM cache files deleted | `test_retention.py` | `0df2c72` |
-| 10 | Claims not backed by the code | `SECURITY.md` and `docs/THREAT_MODEL.md` corrected: rows 1.8, 1.12 and 2.4 rewritten, rows 1.15-1.18 and 2.8-2.10 added, the "cannot hide axe/keyboard findings" sentence removed, "every protection has tests" replaced | - (documentation) | finding-10 commit (see `git log`) |
+| 10 | Claims not backed by the code | `SECURITY.md` and `docs/THREAT_MODEL.md` corrected: rows 1.8, 1.12 and 2.4 rewritten, rows 1.15-1.18 and 2.8-2.10 added, the "cannot hide axe/keyboard findings" sentence removed, "every protection has tests" replaced | - (documentation) | `9b60857` |
 
 **Not fully fixed (documented instead):**
 

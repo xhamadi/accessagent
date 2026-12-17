@@ -18,7 +18,7 @@ without the fix; the table at the end of `SECURITY_REVIEW.md` maps finding -> fi
 9. **Disk growth**: old scans deleted after 30 days, screenshot height capped, cache pruned.
 10. `SECURITY.md` / `THREAT_MODEL.md` corrected; limits that remain are documented.
 
-Tests: 313 passed (2 live deselected), ruff clean. Commits `aabe579` .. `0df2c72`, plus the
+Tests: 313 passed (2 live deselected), ruff clean. Commits `aabe579` .. `0df2c72`, plus `9b60857`
 documentation commit. Phase 6 is now complete in `docs/PLAN.md`.
 
 **Real-site LLM benchmark:** day 2 ran in the background and finished: all 25 sites are done
@@ -335,7 +335,7 @@ web UI, use `accessagent serve --allow-localhost`.
 
 ### Security review fixes (2026-12-17)
 - Findings 1-9 fixed in `aabe579`, `a014c65`, `129f5b5`, `31fb2e9`, `f0e22a1`, `aa519ec`,
-  `5da91a4`, `5bb804e`, `0df2c72`; finding 10 (docs) in the following commit. Full suite and
+  `5da91a4`, `5bb804e`, `0df2c72`; finding 10 (docs) in `9b60857`. Full suite and
   ruff before each commit; test count 291 -> 313.
 - Problems: two flaky browser tests under CPU load. The sandbox test was made deterministic
   (its fetch loop now starts after `load`); the vision test passed on re-run. The finding 6
