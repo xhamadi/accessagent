@@ -1,5 +1,47 @@
 # Status log
 
+## GitHub Pages showcase instead of Hugging Face (2026-12-18)
+
+Hugging Face Docker Spaces now need a paid plan, so the public part is a static showcase on
+GitHub Pages (https://xhamadi.github.io/accessagent); the scanner runs locally or self-hosted
+with Docker.
+- `site/`: plain HTML/CSS, no build step, light and dark mode. Pages: overview (problem, what it
+  does, SVG architecture diagram with a text description, demo video with a text description),
+  example reports, benchmark (seeded and real-site aggregate numbers from `docs/EVALUATION.md`,
+  bar charts with values written next to every bar plus data tables; chart colours checked for
+  colour-blind separation and 3:1 contrast), security (design + independent review summary).
+- Example reports: scans of our own test sites only (seeded benchmark site and fixture site,
+  served on 127.0.0.1) with `gemini-3.5-flash-lite` and `--fix`. Seeded: 48 issues, 31 of 36
+  fixes verified, score 52 -> 85. Fixture: 11 issues, 11 of 11 verified, 4 internal-address
+  requests blocked. A first try with `gemini-3.8-flash` got 503/504 errors and the circuit
+  breaker switched vision off, so it was redone with flash-lite (mostly cache hits).
+- **Self-audit:** AccessAgent scanned the site (7 pages incl. both reports). Our pages had 0
+  issues; the reports had 36 (vision): bare-URL link text and generic screenshot alt text,
+  both from AccessAgent's own report template. **Fixed in the template** (regression tests in
+  `test_report.py`): page links use the page title (URL shown next to it), and the screenshot
+  alt names the element kind (from a fixed list) and the WCAG criterion, never page text (the
+  XSS test caught a first version that put the issue title into the attribute). One sentence
+  on the security page tripped the prompt-injection heuristic and was reworded. Final scan:
+  0 issues, score 100. Not covered: the video file (the scanner's sandbox skips media).
+- Demo: `scripts/record_demo.py` drives the web app with Playwright (CDP screencast) and
+  encodes the MP4 in Edge with `MediaRecorder` (H.264), because ffmpeg is not installed and
+  downloading it was not worth it. `site/media/demo.mp4`: 74 s, 1.7 MB.
+  `scripts/make_demo_gif.py` (needs Pillow; run with the global Python, not a project
+  dependency) makes `docs/demo.gif`: 23 s, 1.7 MB. Timing helper `scripts/demo_timeline.py`
+  with tests.
+- `.github/workflows/pages.yml` deploys `site/` (configure-pages v6, upload-pages-artifact v5,
+  deploy-pages v5; tags checked).
+- README: showcase link, demo GIF, "full scanner runs locally or with Docker"; re-check count
+  corrected to 4. `docs/DEPLOY.md` rewritten: Pages setup, updating the showcase, self-hosting
+  with Docker (with the proxy check); the Hugging Face YAML block is gone. Hugging Face wording
+  removed from the Dockerfile, CI, `.env.example`, SECURITY.md, THREAT_MODEL.md, CLAUDE.md;
+  PLAN.md Phase 7 rewritten. `.gitignore`: `site/reports/` is no longer ignored; `demo-frames/` is.
+- Tests: 331 (2 live deselected): 330 passed in the full run; `test_real_scan_via_api` timed out
+  once in axe under load (the demo and scans were running) and passed when rerun alone. Ruff
+  clean, secret scan clean. Nothing pushed.
+- Problem: Python's `http.server` (local preview) does not support range requests, so the
+  browser shows a wrong video length there and cannot seek; GitHub Pages supports them.
+
 ## Real-site LLM benchmark written up (2026-12-17)
 
 `real_sites.py --summarize`: 16 of 25 sites with the vision LLM (43 pages, 225 calls over two
@@ -54,20 +96,19 @@ bundled Chromium, user 1000, port 7860, health check), `.dockerignore`, `.github
 for admissions reviewers, `docs/DEPLOY.md`. **Not verified:** the Docker image was never built
 (Docker is not installed) and the CI workflow has never run; both are first checked on GitHub.
 
-## Needs Hammad (updated 2026-12-17)
+## Needs Hammad (updated 2026-12-18)
 
 - **Manual review of the real-site vision findings**: 40 of 54, in
   `benchmark\results\real\review-sample.csv` (git-ignored; it names sites). Mark each one
   correct / wrong; that gives the only precision estimate for real sites. Same for a sample of
   keyboard findings ("focus not visible").
-- **Phase 7 publishing**: follow `docs/DEPLOY.md` (GitHub repo, push, Hugging Face Space, Gemini
-  key as a Space secret). GitHub placeholders are filled in (`xhamadi`); the live link is a TODO. Record a
-  demo GIF (placeholder in README.md). Watch the first CI run: it is the first real Docker build.
-- **Phase 7 deployment check**: on Hugging Face Spaces, look at the real `X-Forwarded-For`
-  header and set `TRUST_PROXY_HEADERS` / `TRUSTED_PROXY_HOPS`; with the default `false`, all
-  users behind the platform proxy share one set of per-IP limits. Also add network egress
-  rules (block private ranges) as the backstop for DNS rebinding and anything not routed.
-- **When the repo goes on GitHub**: enable *Private vulnerability reporting* (Settings ->
+- **GitHub Pages (once)**: Settings -> Pages -> Source: **GitHub Actions**, then push `main`;
+  check https://xhamadi.github.io/accessagent. Then tick the Pages box in `docs/PLAN.md`.
+- **GitHub About box**: website `https://xhamadi.github.io/accessagent` and topics (see
+  `docs/DEPLOY.md`, section 1).
+- **Self-hosting (optional)**: if the web app is ever hosted behind a proxy, do the proxy check
+  in `docs/DEPLOY.md`, section 4, and add egress rules that block private ranges.
+- **Repository security**: enable *Private vulnerability reporting* (Settings ->
   Security), which `SECURITY.md` points to.
 - **New optional settings** in `.env.example` (defaults apply if you do nothing):
   `API_SCAN_SECONDS_PER_HOUR_PER_IP`, `API_KEEP_SCANS_DAYS`, `TRUSTED_PROXY_HOPS`, and from

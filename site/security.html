@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Security design - AccessAgent</title>
+  <meta name="description" content="How AccessAgent treats every scanned page and every LLM answer as hostile, and what an independent security review found.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html">AccessAgent</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="examples.html">Example reports</a></li>
+          <li><a href="benchmark.html">Benchmark</a></li>
+          <li><a href="security.html" aria-current="page">Security</a></li>
+          <li><a href="https://github.com/xhamadi/accessagent">Source code on GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <h1>Security design</h1>
+    <p class="lead">
+      AccessAgent opens websites chosen by other people in a real browser and sends their content
+      to an LLM. It therefore treats every scanned page, and every answer from the model, as
+      hostile.
+    </p>
+
+    <h2>Main protections</h2>
+    <ul class="grid">
+      <li class="card">
+        <h3>Server-side request forgery</h3>
+        <p>Every request is checked: the start URL, every link, <code>robots.txt</code>, sitemaps,
+          every redirect hop and every request the browser itself makes, WebSockets included.
+          Private, internal and cloud-metadata addresses are refused, also when hidden as
+          <code>http://2130706433/</code> or inside IPv6.</p>
+      </li>
+      <li class="card">
+        <h3>Audit integrity</h3>
+        <p>AccessAgent's own scripts, axe-core included, run in an isolated JavaScript world, so
+          a page cannot fake or hide its own results.</p>
+      </li>
+      <li class="card">
+        <h3>Sandboxed browser</h3>
+        <p>No downloads, popups, permissions or WebRTC; response and scan size limits that also
+          hold for compressed data; time limits on every script and key press.</p>
+      </li>
+      <li class="card">
+        <h3>Prompt injection</h3>
+        <p>Page content reaches the LLM only as escaped data with instructions to ignore commands
+          inside it. Answers must match strict schemas; model-written markup is never inserted.</p>
+      </li>
+      <li class="card">
+        <h3>Safe reports</h3>
+        <p>Everything taken from a scanned page is escaped in the HTML report and the web app,
+          with a strict Content Security Policy. Tests use pages full of script payloads.</p>
+      </li>
+      <li class="card">
+        <h3>Abuse limits</h3>
+        <p>Per-client rate limits, queue limits, a scan-time budget per client and a daily LLM
+          budget, all enforced on the server.</p>
+      </li>
+    </ul>
+
+    <h2>Independent review</h2>
+    <p>
+      Before any public deployment, a separate Claude Code session with no shared context
+      reviewed the code and the security documents. It reproduced most findings with small local
+      experiments.
+    </p>
+    <ul class="grid">
+      <li class="card"><span class="stat">10</span> findings in the first review: 2 high, 4 medium, 3 low, 1 about documentation.</li>
+      <li class="card"><span class="stat">4</span> new problems found when the reviewer re-checked the fixes.</li>
+      <li class="card"><span class="stat">1 commit</span> per fix, each with a regression test that fails without the fix.</li>
+    </ul>
+    <p>Examples of what was found and fixed:</p>
+    <ul>
+      <li>A gzip-compressed sitemap of 306 KB could expand to 601 MB in the server's memory. It is
+        now decompressed in a stream with a hard cap.</li>
+      <li>A page could open TCP connections to internal hosts through a WebRTC relay. WebRTC is
+        now removed from every frame of a scanned page.</li>
+      <li>A page could replace axe-core with its own copy that found nothing. All of
+        AccessAgent's scripts now run in an isolated world.</li>
+      <li>In the re-check: compressed responses were still inflated in memory before the size
+        check. The guard now decodes them itself, never producing more than the remaining
+        limit.</li>
+    </ul>
+    <p>
+      What cannot be fully fixed in code is written down as a residual risk: DNS rebinding
+      between the check and the request, sites that show the scanner different content than
+      people (cloaking), clients that share or rotate IP addresses, and the vision LLM being
+      misled by a hostile page.
+    </p>
+
+    <h2>Read more</h2>
+    <ul>
+      <li><a href="https://github.com/xhamadi/accessagent/blob/main/SECURITY.md">SECURITY.md</a>:
+        security design, residual risks and how to report a vulnerability.</li>
+      <li><a href="https://github.com/xhamadi/accessagent/blob/main/docs/SECURITY_REVIEW.md">docs/SECURITY_REVIEW.md</a>:
+        the full independent review, the re-check and how each finding was resolved.</li>
+      <li><a href="https://github.com/xhamadi/accessagent/blob/main/docs/THREAT_MODEL.md">docs/THREAT_MODEL.md</a>:
+        every threat considered and its mitigation.</li>
+    </ul>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>AccessAgent is open source under the MIT License.
+        <a href="https://github.com/xhamadi/accessagent">Source code on GitHub</a>.</p>
+      <p>This site was audited with AccessAgent itself.</p>
+    </div>
+  </footer>
+</body>
+</html>

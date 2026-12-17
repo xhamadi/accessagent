@@ -25,6 +25,7 @@ data/
 *.db
 *.sqlite3
 reports/
+!/site/reports/
 screenshots/
 out*.json
 benchmark/results/*
@@ -51,6 +52,9 @@ playwright-install.log
 
 # Scan output from the CLI
 /results/
+
+# Frames kept by scripts/record_demo.py
+demo-frames/
 
 # LLM response cache
 .cache/

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AccessAgent: AI accessibility auditor for WCAG 2.2 AA</title>
+  <meta name="description" content="AccessAgent is an open-source multi-agent AI auditor for WCAG 2.2 AA. It finds accessibility problems that rule-based tools miss, writes a fix for each one and verifies every fix in a real browser.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html">AccessAgent</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html" aria-current="page">Overview</a></li>
+          <li><a href="examples.html">Example reports</a></li>
+          <li><a href="benchmark.html">Benchmark</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="https://github.com/xhamadi/accessagent">Source code on GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <h1>AccessAgent: an AI accessibility auditor that checks its own fixes</h1>
+    <p class="lead">
+      AccessAgent audits a website against <strong>WCAG 2.2 level AA</strong>. It finds
+      problems that rule-based checkers miss, writes a concrete code fix for every problem, and
+      re-tests each fix in a real browser before calling it <em>verified</em>.
+    </p>
+    <div class="actions">
+      <a class="button" href="https://github.com/xhamadi/accessagent#run-it-locally">How to run it locally</a>
+      <a class="button secondary" href="examples.html">See example reports</a>
+    </div>
+    <p class="muted">
+      This page is a static showcase. The scanner itself runs on your own computer or in Docker,
+      because it drives a real browser and calls an LLM.
+    </p>
+
+    <h2>The problem</h2>
+    <p>
+      Since <strong>28 June 2025</strong> the <strong>European Accessibility Act</strong> requires
+      many digital products and services in the EU, such as online shops, banking, e-books and
+      transport tickets, to be accessible to people with disabilities. In practice that means
+      meeting WCAG 2.2 level AA.
+    </p>
+    <p>
+      Automated checkers such as axe-core are fast and reliable, but they can only test what has
+      a mechanical rule. They can tell that an image has <em>no</em> alt text, not that
+      <code>alt="DSC_0042.jpg"</code> is useless. They cannot tell whether "click here" makes
+      sense, and they never try to use the page with a keyboard alone. Those gaps are left to
+      expensive manual audits.
+    </p>
+
+    <h2>What AccessAgent does</h2>
+    <ol>
+      <li><strong>Crawls</strong> a website: same site only, <code>robots.txt</code> respected,
+        rate-limited.</li>
+      <li><strong>Audits</strong> every page with three independent agents:
+        <ul>
+          <li><strong>Rule auditor:</strong> axe-core, the industry-standard rule engine.</li>
+          <li><strong>Vision auditor:</strong> a vision LLM looks at small crops of images,
+            links, buttons and form fields, and judges what rules cannot: meaningless alt text,
+            unclear link text, unreadable text over images, unclear labels.</li>
+          <li><strong>Keyboard agent:</strong> uses only Tab, Shift+Tab and Escape to find focus
+            traps, invisible focus, unreachable controls and missing skip links.</li>
+        </ul>
+      </li>
+      <li><strong>Fixes:</strong> writes a code change for every issue and cites the WCAG
+        criterion it addresses. The LLM only proposes plain-text values; AccessAgent builds and
+        escapes the patch itself.</li>
+      <li><strong>Verifies:</strong> applies each fix to the page in its own browser and runs the
+        same check again. Only fixes that pass are marked verified.</li>
+      <li><strong>Reports:</strong> deduplicated, prioritised issues mapped to WCAG 2.2, with a
+        score before and after the fixes, as HTML and JSON.</li>
+    </ol>
+
+    <h2>Demo</h2>
+    <figure>
+      <video controls preload="metadata" width="1280" height="720" aria-describedby="demo-description">
+        <source src="media/demo.mp4" type="video/mp4">
+        Your browser cannot play this video. <a href="media/demo.mp4">Download the demo video (MP4)</a>.
+      </video>
+      <figcaption>A scan of AccessAgent's own seeded test site in the local web app. The video has
+        no sound.</figcaption>
+    </figure>
+    <details>
+      <summary>Text description of the demo video</summary>
+      <div id="demo-description">
+        <ol>
+          <li>The AccessAgent web app is open in a browser. The address of the local test site is
+            entered and the scan is started with the vision AI and fixes switched on.</li>
+          <li>A live progress list shows each step: crawling the pages, axe-core, the keyboard
+            walk, the vision AI, writing fixes and verifying them in the browser.</li>
+          <li>The finished scan shows the score, the number of issues by severity and the number
+            of verified fixes.</li>
+          <li>The issue list is opened: each issue names its WCAG criterion, the element, and the
+            fix, marked verified or failed.</li>
+          <li>Finally the standalone HTML report is opened.</li>
+        </ol>
+      </div>
+    </details>
+
+    <h2 id="architecture">Architecture</h2>
+    <p>
+      The agents are nodes in a LangGraph state graph. They share one typed state: the scan
+      configuration, pages, issues, fixes and verification results.
+    </p>
+    <figure class="diagram">
+      <div class="diagram-scroll" tabindex="0" role="region" aria-label="Architecture diagram (scrolls sideways on small screens)">
+      <svg viewBox="0 0 980 300" role="img" aria-labelledby="arch-title arch-desc" xmlns="http://www.w3.org/2000/svg">
+        <title id="arch-title">AccessAgent architecture</title>
+        <desc id="arch-desc">A URL goes to the crawler. For every page, three agents run side by side: the rule auditor with axe-core, the vision auditor with a vision LLM, and the keyboard agent. Their issues are merged and deduplicated, then the fix agent writes fixes, the verifier re-tests them in the browser, and the reporter produces the HTML and JSON report. The vision auditor and the fix agent call the LLM provider, Gemini, Groq or Ollama, and only accept validated JSON or plain-text values.</desc>
+        <defs>
+          <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path class="arrow" d="M0,0 L10,5 L0,10 z"/>
+          </marker>
+        </defs>
+        <rect class="box" x="10" y="95" width="110" height="64" rx="8"/>
+        <text x="65" y="122" text-anchor="middle">Crawler</text>
+        <text class="small" x="65" y="142" text-anchor="middle">Playwright, SSRF guard</text>
+
+        <rect class="box" x="160" y="20" width="160" height="214" rx="10" fill="none"/>
+        <text class="small" x="240" y="40" text-anchor="middle">per page, in parallel</text>
+        <rect class="box" x="175" y="52" width="130" height="50" rx="8"/>
+        <text x="240" y="74" text-anchor="middle">Rule auditor</text>
+        <text class="small" x="240" y="92" text-anchor="middle">axe-core</text>
+        <rect class="box" x="175" y="112" width="130" height="50" rx="8"/>
+        <text x="240" y="134" text-anchor="middle">Vision auditor</text>
+        <text class="small" x="240" y="152" text-anchor="middle">vision LLM</text>
+        <rect class="box" x="175" y="172" width="130" height="50" rx="8"/>
+        <text x="240" y="194" text-anchor="middle">Keyboard agent</text>
+        <text class="small" x="240" y="212" text-anchor="middle">Tab, Shift+Tab, Esc</text>
+
+        <rect class="box" x="360" y="95" width="120" height="64" rx="8"/>
+        <text x="420" y="122" text-anchor="middle">Merge</text>
+        <text class="small" x="420" y="142" text-anchor="middle">deduplicate</text>
+        <rect class="box" x="520" y="95" width="120" height="64" rx="8"/>
+        <text x="580" y="122" text-anchor="middle">Fix agent</text>
+        <text class="small" x="580" y="142" text-anchor="middle">rules + LLM</text>
+        <rect class="box" x="680" y="95" width="130" height="64" rx="8"/>
+        <text x="745" y="122" text-anchor="middle">Verifier</text>
+        <text class="small" x="745" y="142" text-anchor="middle">re-test in browser</text>
+        <rect class="box" x="850" y="95" width="120" height="64" rx="8"/>
+        <text x="910" y="122" text-anchor="middle">Reporter</text>
+        <text class="small" x="910" y="142" text-anchor="middle">HTML + JSON</text>
+
+        <rect class="box llm" x="330" y="248" width="340" height="44" rx="8"/>
+        <text x="500" y="275" text-anchor="middle">LLM provider: Gemini, Groq or Ollama</text>
+
+        <path class="edge" d="M120 127 H158" marker-end="url(#arrowhead)"/>
+        <path class="edge" d="M320 127 H358" marker-end="url(#arrowhead)"/>
+        <path class="edge" d="M480 127 H518" marker-end="url(#arrowhead)"/>
+        <path class="edge" d="M640 127 H678" marker-end="url(#arrowhead)"/>
+        <path class="edge" d="M810 127 H848" marker-end="url(#arrowhead)"/>
+        <path class="edge dashed" d="M305 150 C 345 170, 360 230, 380 246" marker-end="url(#arrowhead)"/>
+        <path class="edge dashed" d="M580 159 C 580 200, 570 225, 560 246" marker-end="url(#arrowhead)"/>
+      </svg>
+      </div>
+      <figcaption>Dashed lines: LLM calls. Answers must be valid JSON that matches a strict
+        schema; the fix agent only gets plain-text values back, never markup.</figcaption>
+    </figure>
+
+    <h2>Results at a glance</h2>
+    <ul class="grid">
+      <li class="card">
+        <span class="stat">43 of 50</span>
+        seeded bugs found on the test site (axe-core alone: 22 of 50), with 98% precision.
+      </li>
+      <li class="card">
+        <span class="stat">3.8 times</span>
+        as many issues per real website as axe-core alone (median 36 against 9.5, 16 sites).
+      </li>
+      <li class="card">
+        <span class="stat">86%</span>
+        of fixes on real websites passed the re-test in the browser (311 of 361).
+      </li>
+    </ul>
+    <p><a href="benchmark.html">Benchmark method, charts and limitations</a></p>
+
+    <h2>Run it yourself</h2>
+    <p>
+      AccessAgent is a Python 3.11 package with a command-line tool and a small web app. It works
+      without an API key (axe-core and the keyboard agent); a free Google Gemini key adds the
+      vision auditor and LLM-written fixes.
+    </p>
+<pre><code>python -m pip install -e ".[dev]"
+python -m playwright install chromium
+python -m accessagent serve          # web app at http://127.0.0.1:8000/</code></pre>
+    <p>
+      Full instructions, including Docker for self-hosting:
+      <a href="https://github.com/xhamadi/accessagent#run-it-locally">Run it locally (README)</a>.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>AccessAgent is open source under the MIT License.
+        <a href="https://github.com/xhamadi/accessagent">Source code on GitHub</a>.</p>
+      <p>This site was audited with AccessAgent itself.</p>
+    </div>
+  </footer>
+</body>
+</html>

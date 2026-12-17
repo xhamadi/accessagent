@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benchmark results - AccessAgent</title>
+  <meta name="description" content="How AccessAgent compares with axe-core alone on a seeded test site with 50 known bugs and on 25 real websites (aggregate results only).">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html">AccessAgent</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="examples.html">Example reports</a></li>
+          <li><a href="benchmark.html" aria-current="page">Benchmark</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="https://github.com/xhamadi/accessagent">Source code on GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <h1>Benchmark results</h1>
+    <p class="lead">
+      AccessAgent was compared with axe-core alone in two ways: on a test site with known bugs,
+      where precision and recall can be measured, and on real websites, where they cannot.
+    </p>
+    <p>
+      All numbers come from
+      <a href="https://github.com/xhamadi/accessagent/blob/main/docs/EVALUATION.md">docs/EVALUATION.md</a>,
+      which also describes the method in full. The vision model in both LLM runs was
+      <code>gemini-3.5-flash-lite</code> on the free tier.
+    </p>
+
+    <h2>Seeded test site: 50 known bugs</h2>
+    <p>
+      An 8-page website, written for this benchmark, contains 50 deliberate accessibility bugs.
+      Each bug is listed with its page, WCAG criteria and the kind of check designed to catch it:
+      23 that axe-core is designed to catch, 14 that need visual or semantic judgement, 9 that need
+      keyboard testing and 4 that only a human tester can find.
+    </p>
+
+    <figure class="chart">
+      <figcaption class="chart-title">Seeded bugs found, out of 50</figcaption>
+      <ul class="bars">
+        <li class="bar-row">
+          <span class="label">axe-core alone</span>
+          <span class="bar-track"><span class="bar s1" style="width: 44%" aria-hidden="true"></span><span class="bar-value">22 (44%)</span></span>
+        </li>
+        <li class="bar-row">
+          <span class="label">AccessAgent without the LLM</span>
+          <span class="bar-track"><span class="bar s1" style="width: 62%" aria-hidden="true"></span><span class="bar-value">31 (62%)</span></span>
+        </li>
+        <li class="bar-row">
+          <span class="label">AccessAgent with the vision LLM</span>
+          <span class="bar-track"><span class="bar s1" style="width: 86%" aria-hidden="true"></span><span class="bar-value">43 (86%)</span></span>
+        </li>
+      </ul>
+    </figure>
+
+    <div class="table-scroll">
+      <table>
+        <caption>Precision, recall and F1 on the seeded site</caption>
+        <thead>
+          <tr>
+            <th scope="col">Tool</th>
+            <th scope="col" class="num">Bugs found</th>
+            <th scope="col" class="num">Recall</th>
+            <th scope="col" class="num">Precision</th>
+            <th scope="col" class="num">F1</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">axe-core alone</th><td class="num">22 / 50</td><td class="num">44%</td><td class="num">100%</td><td class="num">0.61</td></tr>
+          <tr><th scope="row">AccessAgent without the LLM (axe + keyboard)</th><td class="num">31 / 50</td><td class="num">62%</td><td class="num">97%</td><td class="num">0.76</td></tr>
+          <tr><th scope="row">AccessAgent with the vision LLM</th><td class="num">43 / 50</td><td class="num">86%</td><td class="num">98%</td><td class="num">0.92</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <figure class="chart">
+      <figcaption class="chart-title">Bugs found by the kind of check they need</figcaption>
+      <ul class="legend" aria-hidden="true">
+        <li class="s1">axe-core alone</li>
+        <li class="s2">AccessAgent without the LLM</li>
+        <li class="s3">AccessAgent with the vision LLM</li>
+      </ul>
+      <ul class="bars">
+        <li class="bar-group">
+          <span class="bar-group-label">Rule-based (23 bugs)</span>
+          <ul class="bars">
+            <li class="bar-row"><span class="label">axe-core alone</span><span class="bar-track"><span class="bar s1" style="width: 91%" aria-hidden="true"></span><span class="bar-value">21 of 23</span></span></li>
+            <li class="bar-row"><span class="label">AccessAgent without the LLM</span><span class="bar-track"><span class="bar s2" style="width: 91%" aria-hidden="true"></span><span class="bar-value">21 of 23</span></span></li>
+            <li class="bar-row"><span class="label">AccessAgent with the vision LLM</span><span class="bar-track"><span class="bar s3" style="width: 91%" aria-hidden="true"></span><span class="bar-value">21 of 23</span></span></li>
+          </ul>
+        </li>
+        <li class="bar-group">
+          <span class="bar-group-label">Visual or semantic judgement (14 bugs)</span>
+          <ul class="bars">
+            <li class="bar-row"><span class="label">axe-core alone</span><span class="bar-track"><span class="bar s1" style="width: 7%" aria-hidden="true"></span><span class="bar-value">1 of 14</span></span></li>
+            <li class="bar-row"><span class="label">AccessAgent without the LLM</span><span class="bar-track"><span class="bar s2" style="width: 7%" aria-hidden="true"></span><span class="bar-value">1 of 14</span></span></li>
+            <li class="bar-row"><span class="label">AccessAgent with the vision LLM</span><span class="bar-track"><span class="bar s3" style="width: 93%" aria-hidden="true"></span><span class="bar-value">13 of 14</span></span></li>
+          </ul>
+        </li>
+        <li class="bar-group">
+          <span class="bar-group-label">Keyboard (9 bugs)</span>
+          <ul class="bars">
+            <li class="bar-row"><span class="label">axe-core alone</span><span class="bar-track"><span class="bar s1" style="width: 0%" aria-hidden="true"></span><span class="bar-value">0 of 9</span></span></li>
+            <li class="bar-row"><span class="label">AccessAgent without the LLM</span><span class="bar-track"><span class="bar s2" style="width: 100%" aria-hidden="true"></span><span class="bar-value">9 of 9</span></span></li>
+            <li class="bar-row"><span class="label">AccessAgent with the vision LLM</span><span class="bar-track"><span class="bar s3" style="width: 100%" aria-hidden="true"></span><span class="bar-value">9 of 9</span></span></li>
+          </ul>
+        </li>
+        <li class="bar-group">
+          <span class="bar-group-label">Manual testing only (4 bugs)</span>
+          <ul class="bars">
+            <li class="bar-row"><span class="label">axe-core alone</span><span class="bar-track"><span class="bar s1" style="width: 0%" aria-hidden="true"></span><span class="bar-value">0 of 4</span></span></li>
+            <li class="bar-row"><span class="label">AccessAgent without the LLM</span><span class="bar-track"><span class="bar s2" style="width: 0%" aria-hidden="true"></span><span class="bar-value">0 of 4</span></span></li>
+            <li class="bar-row"><span class="label">AccessAgent with the vision LLM</span><span class="bar-track"><span class="bar s3" style="width: 0%" aria-hidden="true"></span><span class="bar-value">0 of 4</span></span></li>
+          </ul>
+        </li>
+      </ul>
+    </figure>
+
+    <h3>What was missed</h3>
+    <ul>
+      <li>Two rule-based bugs that axe-core did not flag: a button nested inside a link, and a video
+        without captions (axe-core returns "needs review" when it cannot reach the media file).</li>
+      <li>All four manual-only bugs, as expected.</li>
+      <li>One judgement bug: a heading "Section" that does not describe its content.</li>
+    </ul>
+    <p>
+      The only false positive was a keyboard finding: no visible focus on an embedded map
+      <code>iframe</code>. Browsers draw no focus ring there, so it is arguably a real but
+      unseeded issue; it is still counted as a false positive.
+    </p>
+
+    <h2>25 real websites (aggregate only)</h2>
+    <p>
+      25 public websites in six categories (government, e-commerce, news, education, non-profit
+      and open-source projects; Czech and international) were scanned, at most 3 pages each.
+      Sites are never named here; only aggregate numbers are published. 16 sites gave results.
+      9 were excluded: 4 disallow crawlers in <code>robots.txt</code>, which AccessAgent respects,
+      2 block bots, and 3 did not load in time.
+    </p>
+
+    <ul class="grid">
+      <li class="card"><span class="stat">36</span> issues per site with AccessAgent (median), against 9.5 with axe-core alone.</li>
+      <li class="card"><span class="stat">324</span> extra findings, on all 16 sites: 54 from the vision auditor and 270 from the keyboard agent.</li>
+      <li class="card"><span class="stat">86%</span> of fixes verified in the browser: 311 of 361 that could be checked.</li>
+    </ul>
+
+    <figure class="chart">
+      <figcaption class="chart-title">Median issues per site by category</figcaption>
+      <ul class="legend" aria-hidden="true">
+        <li class="s1">axe-core alone</li>
+        <li class="s3">AccessAgent (axe + keyboard + vision)</li>
+      </ul>
+      <ul class="bars">
+        <li class="bar-group">
+          <span class="bar-group-label">Government (3 sites)</span>
+          <ul class="bars">
+            <li class="bar-row"><span class="label">axe-core alone</span><span class="bar-track"><span class="bar s1" style="width: 0%" aria-hidden="true"></span><span class="bar-value">0</span></span></li>
+            <li class="bar-row"><span class="label">AccessAgent</span><span class="bar-track"><span class="bar s3" style="width: 4.7%" aria-hidden="true"></span><span class="bar-value">4</span></span></li>
+          </ul>
+        </li>
+        <li class="bar-group">
+          <span class="bar-group-label">Education (4 sites)</span>
+          <ul class="bars">
+            <li class="bar-row"><span class="label">axe-core alone</span><span class="bar-track"><span class="bar s1" style="width: 43.9%" aria-hidden="true"></span><span class="bar-value">37.5</span></span></li>
+            <li class="bar-row"><span class="label">AccessAgent</span><span class="bar-track"><span class="bar s3" style="width: 100%" aria-hidden="true"></span><span class="bar-value">85.5</span></span></li>
+          </ul>
+        </li>
+        <li class="bar-group">
+          <span class="bar-group-label">Non-profit (3 sites)</span>
+          <ul class="bars">
+            <li class="bar-row"><span class="label">axe-core alone</span><span class="bar-track"><span class="bar s1" style="width: 1.2%" aria-hidden="true"></span><span class="bar-value">1</span></span></li>
+            <li class="bar-row"><span class="label">AccessAgent</span><span class="bar-track"><span class="bar s3" style="width: 56.1%" aria-hidden="true"></span><span class="bar-value">48</span></span></li>
+          </ul>
+        </li>
+        <li class="bar-group">
+          <span class="bar-group-label">Open source (3 sites)</span>
+          <ul class="bars">
+            <li class="bar-row"><span class="label">axe-core alone</span><span class="bar-track"><span class="bar s1" style="width: 26.9%" aria-hidden="true"></span><span class="bar-value">23</span></span></li>
+            <li class="bar-row"><span class="label">AccessAgent</span><span class="bar-track"><span class="bar s3" style="width: 71.3%" aria-hidden="true"></span><span class="bar-value">61</span></span></li>
+          </ul>
+        </li>
+      </ul>
+      <p class="muted">News (2 sites) and e-commerce (1 site) are left out: too few sites to show a
+        median.</p>
+    </figure>
+
+    <div class="table-scroll">
+      <table>
+        <caption>Real websites: axe-core alone against AccessAgent (same scans)</caption>
+        <thead>
+          <tr><th scope="col">Measure</th><th scope="col" class="num">axe-core alone</th><th scope="col" class="num">AccessAgent</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Sites scanned</th><td class="num">16 of 25</td><td class="num">16 of 25</td></tr>
+          <tr><th scope="row">Issues per site (median)</th><td class="num">9.5</td><td class="num">36</td></tr>
+          <tr><th scope="row">Issues in total</th><td class="num">782</td><td class="num">1106</td></tr>
+          <tr><th scope="row">LLM-written fixes verified</th><td class="num">-</td><td class="num">110 of 119 (92%)</td></tr>
+          <tr><th scope="row">Rule-based fixes verified</th><td class="num">-</td><td class="num">201 of 242 (83%)</td></tr>
+          <tr><th scope="row">LLM calls for all sites</th><td class="num">-</td><td class="num">225</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>What this does and does not show</h3>
+    <p>
+      AccessAgent reports clearly more than axe-core on every scanned site, and most of its fixes
+      pass a re-test in the browser. It does <strong>not</strong> yet show that the extra findings
+      are correct: real websites have no ground truth. A manual review of a random sample of the
+      vision and keyboard findings is the next step. Until then, the seeded-site precision (98%)
+      is the only measured precision, and it is optimistic.
+    </p>
+    <p>Most failed fixes were focus outlines for links inside collapsed menus: an outline does not
+      help a link that is off screen, so the verifier correctly marks those fixes failed.</p>
+
+    <h2>Limitations</h2>
+    <ul>
+      <li>The same person wrote the seeded test site and the tool, which overstates performance on
+        real websites.</li>
+      <li>The real-site sample is small: 16 sites and 43 pages, one LLM model.</li>
+      <li>The vision auditor is an LLM: it can miss problems or be misled by a hostile page.</li>
+      <li>"Focus not visible" is a heuristic: some sites show focus in ways the keyboard agent
+        does not detect.</li>
+      <li>Many WCAG criteria still need a human tester, for example captions, reading order and
+        cognitive load.</li>
+    </ul>
+    <p>Full list: <a href="https://github.com/xhamadi/accessagent/blob/main/docs/EVALUATION.md#limitations-and-threats-to-validity">limitations and threats to validity</a>.</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>AccessAgent is open source under the MIT License.
+        <a href="https://github.com/xhamadi/accessagent">Source code on GitHub</a>.</p>
+      <p>This site was audited with AccessAgent itself.</p>
+    </div>
+  </footer>
+</body>
+</html>

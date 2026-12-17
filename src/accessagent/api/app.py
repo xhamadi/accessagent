@@ -65,7 +65,7 @@ def client_key(request: Request, settings: Settings) -> str:
         if len(entries) >= hops:
             address = entries[-hops]
     key = limit_key(address)
-    # For the deployment check in docs/DEPLOY.md (step 4). DEBUG only: it contains addresses.
+    # For the deployment check in docs/DEPLOY.md (section 4). DEBUG only: it contains addresses.
     logger.debug(
         "Client address check: socket=%s x-forwarded-for=%s trusted=%s hops=%d limit key=%s",
         socket_address,

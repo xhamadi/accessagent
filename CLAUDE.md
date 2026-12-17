@@ -81,7 +81,7 @@ docs/        PLAN.md, EVALUATION.md, architecture notes
 - FastAPI + Uvicorn, simple clean web UI served by FastAPI (one container), Jinja2 for HTML
 - SQLite (stdlib `sqlite3`) for scan history
 - pytest, ruff (lint + format), GitHub Actions CI
-- Docker, deployed on Hugging Face Spaces (Docker Space)
+- Docker for self-hosting; a static showcase (`site/`, plain HTML/CSS) on GitHub Pages
 
 Do not add paid services or dependencies that require a paid account.
 

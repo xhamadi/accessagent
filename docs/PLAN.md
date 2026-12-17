@@ -171,21 +171,26 @@ embeddings, IP number forms), scanner browser sandbox (downloads, popups, WebRTC
 
 ---
 
-## Phase 7 - Docker, Hugging Face Spaces, CI, README
+## Phase 7 - Docker, CI, GitHub Pages showcase, README
+
+Hugging Face Docker Spaces now need a paid plan, so the public part is a free static showcase
+on GitHub Pages; the scanner runs locally or self-hosted with Docker.
 
 **Tasks**
-- `Dockerfile` (Playwright Python base image or slim + `playwright install --with-deps chromium`), non-root user, port 7860 for HF Spaces.
+- `Dockerfile` (slim + `playwright install --with-deps chromium`), non-root user, port 7860, health check; for self-hosting.
 - `.dockerignore`, healthcheck endpoint.
-- GitHub Actions: ruff, pytest (with Playwright Chromium), secret scan (`python scripts/check_secrets.py $(git ls-files)`), Docker build.
-- Deploy as a Hugging Face Docker Space; API keys as Space secrets; `ALLOW_LOCALHOST=false`.
-- Professional README: badges, what/why, Mermaid architecture diagram, demo GIF, quick start, configuration table, evaluation summary, security notes, roadmap, license.
-- `CONTRIBUTING.md`, issue templates (optional).
+- GitHub Actions: ruff, pytest (with Playwright Chromium), secret scan, pip-audit, Docker build and smoke test.
+- Static showcase in `site/` (plain HTML/CSS, no build step): overview, example reports of our own test sites, benchmark charts, security summary; audited with AccessAgent itself.
+- `.github/workflows/pages.yml` deploys `site/` to GitHub Pages.
+- Demo video (MP4, under 2 minutes) and README GIF (under 5 MB), recorded with `scripts/record_demo.py` and `scripts/make_demo_gif.py`.
+- Professional README: badges, what/why, Mermaid architecture diagram, demo GIF, quick start, evaluation summary, security notes, limitations, license.
+- `docs/DEPLOY.md`: Pages setup, updating the showcase, self-hosting with Docker (proxy check).
 
 **Definition of done**
-- [ ] `docker build` + `docker run` works locally
-- [ ] CI green on main
-- [ ] Public HF Space works and blocks private targets
-- [ ] README complete with diagram and demo GIF
+- [x] Docker image builds and runs in CI (health check, private targets refused, non-root)
+- [x] CI green on main
+- [ ] Showcase live on GitHub Pages and passing AccessAgent's own audit
+- [x] README complete with diagram and demo GIF
 
 ---
 

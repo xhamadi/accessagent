@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Accessibility report: http://127.0.0.1:8765/</title>
+<style>
+  :root {
+    --text: #1b1f24; --muted: #4a5360; --bg: #ffffff; --panel: #f4f6f9; --line: #d3d9e1;
+    --accent: #1a5fb4; --critical: #a4161a; --serious: #b3401a; --moderate: #7a5a00;
+    --minor: #285e8a; --ok: #1e6b34;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         color: var(--text); background: var(--bg); }
+  a { color: var(--accent); }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .skip { position: absolute; left: -10000px; }
+  .skip:focus { left: 1rem; top: 1rem; background: #fff; padding: .5rem 1rem; z-index: 10; }
+  header, main, footer { max-width: 72rem; margin: 0 auto; padding: 1.5rem; }
+  header { border-bottom: 1px solid var(--line); }
+  h1 { font-size: 1.75rem; margin: 0 0 .25rem; overflow-wrap: anywhere; }
+  h2 { font-size: 1.35rem; margin: 2rem 0 .75rem; }
+  h3 { font-size: 1.05rem; margin: 0 0 .35rem; }
+  .meta { color: var(--muted); margin: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem;
+           margin: 1.25rem 0 0; padding: 0; list-style: none; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: .5rem;
+          padding: .75rem 1rem; }
+  .card .value { display: block; font-size: 1.6rem; font-weight: 700; }
+  .card .label { color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; margin: .5rem 0; }
+  th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line);
+           vertical-align: top; }
+  td.num, th.num { text-align: right; }
+  .url { overflow-wrap: anywhere; }
+  .issue { border: 1px solid var(--line); border-left-width: 6px; border-radius: .5rem;
+           padding: 1rem; margin: 0 0 1rem; }
+  .sev-critical { border-left-color: var(--critical); }
+  .sev-serious { border-left-color: var(--serious); }
+  .sev-moderate { border-left-color: var(--moderate); }
+  .sev-minor { border-left-color: var(--minor); }
+  .tag { display: inline-block; border: 1px solid currentColor; border-radius: 1rem;
+         padding: 0 .55rem; font-size: .85rem; margin: 0 .35rem .35rem 0; }
+  .t-critical { color: var(--critical); } .t-serious { color: var(--serious); }
+  .t-moderate { color: var(--moderate); } .t-minor { color: var(--minor); }
+  .t-verified { color: var(--ok); } .t-failed { color: var(--critical); }
+  .t-unverifiable, .t-proposed { color: var(--muted); }
+  dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; margin: .5rem 0; }
+  dl.facts dt { color: var(--muted); }
+  dl.facts dd { margin: 0; overflow-wrap: anywhere; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: .35rem;
+        padding: .6rem .75rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+        font: .85rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; margin: .3rem 0; }
+  .evidence { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: .35rem; }
+  .fix { background: #f3f8f4; border: 1px solid #c6dccb; border-radius: .4rem; padding: .75rem;
+         margin-top: .75rem; }
+  .fix h4 { margin: 0 0 .35rem; font-size: 1rem; }
+  details summary { cursor: pointer; color: var(--accent); }
+  footer { color: var(--muted); border-top: 1px solid var(--line); }
+  @media print { .skip { display: none; } .issue { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the issues</a>
+<header>
+  <h1>Accessibility report: <span class="url">http://127.0.0.1:8765/</span></h1>
+  <p class="meta">WCAG 2.2 level AA audit by AccessAgent 0.0.1, 2026-12-17 21:52 UTC.
+    5 pages scanned in 32 s.</p>
+  <ul class="cards">
+    <li class="card"><span class="value">78<span class="label"> / 100</span></span><span class="label">Score (needs work)</span></li>
+    <li class="card"><span class="value">100<span class="label"> / 100</span></span><span class="label">Score with verified fixes</span></li>
+    <li class="card"><span class="value">11</span><span class="label">Issues</span></li>
+    <li class="card"><span class="value t-critical">4</span><span class="label">Critical</span></li>
+    <li class="card"><span class="value t-serious">6</span><span class="label">Serious</span></li>
+    <li class="card"><span class="value t-moderate">1</span><span class="label">Moderate</span></li>
+    <li class="card"><span class="value t-minor">0</span><span class="label">Minor</span></li>
+    <li class="card"><span class="value t-verified">11</span><span class="label">Fixes verified (of 11)</span></li>
+  </ul>
+</header>
+<main id="main" tabindex="-1">
+  <h2>Summary</h2>
+  <table>
+    <caption class="skip">Issues by source and severity</caption>
+    <thead><tr><th scope="col">Found by</th><th scope="col" class="num">Critical</th><th scope="col" class="num">Serious</th><th scope="col" class="num">Moderate</th><th scope="col" class="num">Minor</th><th scope="col" class="num">Total</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">axe-core rules</th><td class="num">3</td><td class="num">4</td><td class="num">0</td><td class="num">0</td><td class="num">7</td></tr>
+      <tr><th scope="row">Vision AI</th><td class="num">1</td><td class="num">2</td><td class="num">0</td><td class="num">0</td><td class="num">3</td></tr>
+      <tr><th scope="row">Keyboard test</th><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">1</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Pages</h2>
+  <table>
+    <caption class="skip">Score and number of issues per page</caption>
+    <thead><tr><th scope="col">Page</th><th scope="col" class="num">Score</th><th scope="col" class="num">Issues</th></tr></thead>
+    <tbody>
+      <tr><td class="url"><a href="http://127.0.0.1:8765/contact.html">Fixture shop - Contact</a><br>http://127.0.0.1:8765/contact.html</td><td class="num">54</td><td class="num">4</td></tr>
+      <tr><td class="url"><a href="http://127.0.0.1:8765/gallery.html">Fixture shop - Gallery</a><br>http://127.0.0.1:8765/gallery.html</td><td class="num">69</td><td class="num">3</td></tr>
+      <tr><td class="url"><a href="http://127.0.0.1:8765/">Fixture shop - Home</a><br>http://127.0.0.1:8765/</td><td class="num">82</td><td class="num">2</td></tr>
+      <tr><td class="url"><a href="http://127.0.0.1:8765/about.html">Fixture shop - About</a><br>http://127.0.0.1:8765/about.html</td><td class="num">84</td><td class="num">2</td></tr>
+      <tr><td class="url"><a href="http://127.0.0.1:8765/moved-target.html">Fixture shop - Our story</a><br>http://127.0.0.1:8765/moved-target.html</td><td class="num">100</td><td class="num">0</td></tr>
+    </tbody>
+  </table>
+  <p>Pages that could not be scanned:</p>
+  <ul><li class="url">http://127.0.0.1:8765/redirect-private: blocked: the page redirected to an unsafe (internal) address</li></ul>
+
+  <h2>Critical issues (4)</h2>
+  <article class="issue sev-critical" aria-labelledby="issue-e7a967e6cf9d">
+    <h3 id="issue-e7a967e6cf9d">Images must have alternative text</h3>
+    <p>
+      <span class="tag t-critical">Critical</span>
+<span class="tag">WCAG 1.1.1 Non-text Content (A)</span>      <span class="tag">axe-core rules</span>
+    </p>
+    <p>Ensure &lt;img&gt; elements have alternative text or a role of none or presentation</p>
+<p>Fix any of the following:
+  Element does not have an alt attribute
+  aria-label attribute does not exist or is empty
+  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty
+  Element has no title attribute
+  Element&#39;s default semantics were not overridden with role=&#34;none&#34; or role=&#34;presentation&#34;</p>    <dl class="facts">
+      <dt>Page</dt><dd><a href="http://127.0.0.1:8765/">Fixture shop - Home</a> (http://127.0.0.1:8765/)</dd>
+      <dt>Element</dt><dd><code>img[src$=&#34;product.svg&#34;]</code></dd>
+<dt>Learn more</dt><dd><a href="https://www.w3.org/WAI/WCAG22/quickref/#non-text-content">Understanding WCAG 1.1.1</a></dd>    </dl>
+<img class="evidence" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCABoAJgDASIAAhEBAxEB/8QAFwABAQEBAAAAAAAAAAAAAAAAAAUHBv/EABsQAQAABwAAAAAAAAAAAAAAAAACBAUWU5LS/8QAGgEBAAMBAQEAAAAAAAAAAAAAAAECBQYDBP/EACIRAQABAgYCAwAAAAAAAAAAAAADFFIBAgVCgcEREgQxMv/aAAwDAQACEQMRAD8A04EG7KfhmdYehTPLkyfrHwvCDdlPwzOsPRdlPwzOsPQ86mK5eEG7KfhmdYei7KfhmdYegqYrl4Qbsp+GZ1h6Lsp+GZ1h6CpiuXhBuyn4ZnWHouyn4ZnWHoKmK5eEG7KfhmdYei7KfhmdYegqYrl4Qbsp+GZ1h6Lsp+GZ1h6CpiuXhBuyn4ZnWHouyn4ZnWHoKmK5eAHuAAMvagy9GLN1Hbz0AIZgAAAAAAAAAAADUAFnSgADL2oMvRizdR289ACGYAAAAAAAAAAAA1ABZ0oAAy9qDL0Ys3UdvPQAhmAAAAAAAAAAAANQAWdKAAMvagy9GLN1Hbz0AIZgAAAAAAAAAAADUAFnSgADL2oONtOoZpbaLlGL4PmxZ8/r64eftBF606hmltouS06hmltouR8FNLagi9adQzS20XJadQzS20XIU0tqCL1p1DNLbRclp1DNLbRchTS2oIvWnUM0ttFyWnUM0ttFyFNLagi9adQzS20XJadQzS20XIU0tqCL1p1DNLbRclp1DNLbRchTS2oIvWnUM0ttFyWnUM0ttFyFNLa7IBLeAAAAAAAAAAAAAAAAAAAAAAf/2Q==" alt="Screenshot of the image that fails WCAG 1.1.1 Non-text Content">    <details><summary>HTML of the element</summary><pre><code>&lt;img src=&#34;product.svg&#34; width=&#34;120&#34; height=&#34;80&#34;&gt;</code></pre></details>
+    <section class="fix" aria-label="Fix">
+      <h4>Fix <span class="tag t-verified">Verified in browser</span><span class="tag">suggested by AI, review the wording</span></h4>
+      <p>Added alternative text to describe the product image.</p>
+<p>Before:</p><pre><code>&lt;img src=&#34;product.svg&#34; width=&#34;120&#34; height=&#34;80&#34;&gt;</code></pre>      <p>After:</p><pre><code>&lt;img src=&#34;product.svg&#34; width=&#34;120&#34; height=&#34;80&#34; alt=&#34;Fresh product illustration&#34;&gt;</code></pre>
+<p>Verification: axe rule image-alt passes on the fixed element</p>    </section>
+  </article>
+  <article class="issue sev-critical" aria-labelledby="issue-9d76cbcea1c7">
+    <h3 id="issue-9d76cbcea1c7">Buttons must have discernible text</h3>
+    <p>
+      <span class="tag t-critical">Critical</span>
+<span class="tag">WCAG 4.1.2 Name, Role, Value (A)</span>      <span class="tag">axe-core rules</span>
+    </p>
+    <p>Ensure buttons have discernible text</p>
+<p>Fix any of the following:
+  Element does not have inner text that is visible to screen readers
+  aria-label attribute does not exist or is empty
+  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty
+  Element has no title attribute
+  Element does not have an implicit (wrapped) &lt;label&gt;
+  Element does not have an explicit &lt;label&gt;
+  Element&#39;s default semantics were not overridden with role=&#34;none&#34; or role=&#34;presentation&#34;</p>    <dl class="facts">
+      <dt>Page</dt><dd><a href="http://127.0.0.1:8765/contact.html">Fixture shop - Contact</a> (http://127.0.0.1:8765/contact.html)</dd>
+      <dt>Element</dt><dd><code>button</code></dd>
+<dt>Learn more</dt><dd><a href="https://www.w3.org/WAI/WCAG22/quickref/#name-role-value">Understanding WCAG 4.1.2</a></dd>    </dl>
+<img class="evidence" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAuADoDASIAAhEBAxEB/8QAGwAAAgIDAQAAAAAAAAAAAAAAAAQFBgECAwf/xAAvEAABAwIBBw0BAAAAAAAAAAABAAIDBAURBhQhVXORsxIWNDU2UWFmgYSUstLi/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/APTkKtc7/LeUXwf6UlZb5TXkTiGKop5qdwbLBUx8iRmIxGI8UEmhItuRkaHxUVTJG4YteCwBw79LgVnP5NX1W+P9oHUJLP5NX1W+P9pmnmZUQiVgIBJGBGkEHAg+oQdEIQgFWrH23yo9pwyrKq1Y+2+VHtOGUElbOq6TYs+oTKWtnVdJsWfUJlALW19DO2m4jlstbX0M7abiOQOIQhBWuaHmTKL538qSstjprMJzDLUVE1Q4OlnqZOXI/AYDE+Ck0IEW20xtDIq2pjjaMGsAYQ0d2lpKzmEmsKrdH+E6hAlmEmsKrdH+EzTwsp4REwkgEnEnSSTiSfUrohAIQhB//9k=" alt="Screenshot of the button that fails WCAG 4.1.2 Name, Role, Value">    <details><summary>HTML of the element</summary><pre><code>&lt;button type=&#34;submit&#34;&gt;&lt;svg width=&#34;10&#34; height=&#34;10&#34; aria-hidden=&#34;true&#34;&gt;&lt;/svg&gt;&lt;/button&gt;</code></pre></details>
+    <section class="fix" aria-label="Fix">
+      <h4>Fix <span class="tag t-verified">Verified in browser</span><span class="tag">suggested by AI, review the wording</span></h4>
+      <p>Added an aria-label to the search submit button so screen readers can announce its purpose.</p>
+<p>Before:</p><pre><code>&lt;button type=&#34;submit&#34;&gt;...&lt;/button&gt;</code></pre>      <p>After:</p><pre><code>&lt;button type=&#34;submit&#34; aria-label=&#34;Search&#34;&gt;...&lt;/button&gt;</code></pre>
+<p>Verification: axe rule button-name passes on the fixed element</p>    </section>
+  </article>
+  <article class="issue sev-critical" aria-labelledby="issue-eaefa499c4eb">
+    <h3 id="issue-eaefa499c4eb">Form elements must have labels</h3>
+    <p>
+      <span class="tag t-critical">Critical</span>
+<span class="tag">WCAG 4.1.2 Name, Role, Value (A)</span>      <span class="tag">axe-core rules</span>
+    </p>
+    <p>Ensure every form element has a label</p>
+<p>Fix any of the following:
+  Element does not have an implicit (wrapped) &lt;label&gt;
+  Element does not have an explicit &lt;label&gt;
+  aria-label attribute does not exist or is empty
+  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty
+  Element has no title attribute
+  Element has no placeholder attribute
+  Element&#39;s default semantics were not overridden with role=&#34;none&#34; or role=&#34;presentation&#34;</p>    <dl class="facts">
+      <dt>Page</dt><dd><a href="http://127.0.0.1:8765/contact.html">Fixture shop - Contact</a> (http://127.0.0.1:8765/contact.html)</dd>
+      <dt>Element</dt><dd><code>input</code></dd>
+<dt>Learn more</dt><dd><a href="https://www.w3.org/WAI/WCAG22/quickref/#name-role-value">Understanding WCAG 4.1.2</a></dd>    </dl>
+<img class="evidence" src="data:image/jpeg;base64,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" alt="Screenshot of the form field that fails WCAG 4.1.2 Name, Role, Value">    <details><summary>HTML of the element</summary><pre><code>&lt;input type=&#34;text&#34; name=&#34;email&#34;&gt;</code></pre></details>
+    <section class="fix" aria-label="Fix">
+      <h4>Fix <span class="tag t-verified">Verified in browser</span></h4>
+      <p>Give the field an accessible name (a visible &lt;label&gt; is even better).</p>
+<p>Before:</p><pre><code>&lt;input type=&#34;text&#34; name=&#34;email&#34;&gt;</code></pre>      <p>After:</p><pre><code>&lt;input type=&#34;text&#34; name=&#34;email&#34; aria-label=&#34;Email&#34;&gt;</code></pre>
+<p>Verification: axe rule label passes on the fixed element</p>    </section>
+  </article>
+  <article class="issue sev-critical" aria-labelledby="issue-34a927be3318">
+    <h3 id="issue-34a927be3318">Text over an image is hard to read</h3>
+    <p>
+      <span class="tag t-critical">Critical</span>
+<span class="tag">WCAG 1.4.3 Contrast (Minimum) (AA)</span>      <span class="tag">Vision AI, confidence 100%</span>
+    </p>
+    <p>Text has extremely low contrast against the background image. Increase contrast ratio to at least 4.5:1.</p>
+    <dl class="facts">
+      <dt>Page</dt><dd><a href="http://127.0.0.1:8765/gallery.html">Fixture shop - Gallery</a> (http://127.0.0.1:8765/gallery.html)</dd>
+      <dt>Element</dt><dd><code>html &gt; body &gt; main &gt; div &gt; p</code></dd>
+<dt>Learn more</dt><dd><a href="https://www.w3.org/WAI/WCAG22/quickref/#contrast-minimum">Understanding WCAG 1.4.3</a></dd>    </dl>
+<img class="evidence" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAeAYADASIAAhEBAxEB/8QAGAABAQEBAQAAAAAAAAAAAAAAAAECAwf/xAAgEAEBAAICAwEAAwAAAAAAAAAAARESAiExQVFhInGR/8QAGAEBAQEBAQAAAAAAAAAAAAAAAAECAwT/xAAYEQEBAQEBAAAAAAAAAAAAAAAAEQECE//aAAwDAQACEQMRAD8A9JETbvDy10aGd4bwuDQztx+rLKUUZ2n+k5zEz5xko0JbJ5Tjyt8lGhnfj9LzmLjzC4NDO0778F5Yx8pRoZvKevJOXm3xCjQztDafSjQztMS+qbQo0MbZsx7XbvBRoZ2heUzMeyjQztFKKIAogCiAKIAogCiAKIXlIbsFGLyqbX6x64sdBicr7aly1neakUQUUQASyW9ggms+01n2qJMVNZ+rJiAoms67vROMni1RA5SX6SY90FGdO53/AGuvnKiTBNZ357WyXH4Ciaz7Sz+Nk9qIJr+01n6ooY6x2ms+1QE1mZ3elxMgCazru9Gs/VEE1kaQVFEAUQBRAFEAUQBRAC3DC3yjh11daAGAXwgo3LmKxx8tO/PVxFEGkf/Z" alt="Screenshot of the element that fails WCAG 1.4.3 Contrast (Minimum)">    <details><summary>HTML of the element</summary><pre><code>&lt;p data-accessagent-vision=&#34;e3&#34;&gt;Summer sale: all apples half price until Sunday&lt;/p&gt;</code></pre></details>
+    <section class="fix" aria-label="Fix">
+      <h4>Fix <span class="tag t-verified">Verified in browser</span></h4>
+      <p>Put a dark, mostly opaque backdrop behind the text so it stays readable on every part of the image (white on the backdrop is above 7:1).</p>
+<p>Before:</p><pre><code>&lt;p&gt;Summer sale: all apples half price until Sunday&lt;/p&gt;</code></pre>      <p>After:</p><pre><code>html &gt; body &gt; main &gt; div &gt; p { background-color: rgba(0, 0, 0, 0.75); color: #ffffff !important; padding: 0.25em 0.5em; }</code></pre>
+<p>Verification: the vision model no longer sees the problem</p>    </section>
+  </article>
+  <h2>Serious issues (6)</h2>
+  <article class="issue sev-serious" aria-labelledby="issue-d64ba6de46be">
+    <h3 id="issue-d64ba6de46be">Elements must meet minimum color contrast ratio thresholds</h3>
+    <p>
+      <span class="tag t-serious">Serious</span>
+<span class="tag">WCAG 1.4.3 Contrast (Minimum) (AA)</span>      <span class="tag">axe-core rules</span>
+    </p>
+    <p>Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds</p>
+<p>Fix any of the following:
+  Element has insufficient color contrast of 1.54 (foreground color: #d0d0d0, background color: #ffffff, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1</p>    <dl class="facts">
+      <dt>Page</dt><dd><a href="http://127.0.0.1:8765/about.html">Fixture shop - About</a> (http://127.0.0.1:8765/about.html)</dd>
+      <dt>Element</dt><dd><code>p</code></dd>
+<dt>Learn more</dt><dd><a href="https://www.w3.org/WAI/WCAG22/quickref/#contrast-minimum">Understanding WCAG 1.4.3</a></dd>    </dl>
+<img class="evidence" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAATAYADASIAAhEBAxEB/8QAGAABAQEBAQAAAAAAAAAAAAAAAAEDAgf/xAAmEAEBAAIBAwIGAwAAAAAAAAAAAQIRMRITISJBAzJRUmGRcYGh/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/APTbZObIu5re3OePVOdJ0XVm+QdjPt5e+d/qr0X0+q7k52DsZ9vL77+1ywty31X+Ng7ll4pvzplPh54zxl/tXt26u7PGuaDQZzDKdW8vN/JMMpfmv7oNOOU3PrEmN6dW7u9+U7fnn32DvngTHHpmlAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/9k=" alt="Screenshot of the element that fails WCAG 1.4.3 Contrast (Minimum)">    <details><summary>HTML of the element</summary><pre><code>&lt;p style=&#34;color:#d0d0d0;background:#ffffff&#34;&gt;We have been selling fruit since 1999.&lt;/p&gt;</code></pre></details>
+    <section class="fix" aria-label="Fix">
+      <h4>Fix <span class="tag t-verified">Verified in browser</span></h4>
+      <p>Text colour #d0d0d0 on #ffffff has contrast 1.54:1; #747474 reaches 4.64:1 (needs 4.5:1) with the smallest change.</p>
+<p>Before:</p><pre><code>&lt;p style=&#34;color:#d0d0d0;background:#ffffff&#34;&gt;We have been selling fruit since 1999.&lt;/p&gt;</code></pre>      <p>After:</p><pre><code>p { color: #747474 !important; }</code></pre>
+<p>Verification: axe rule color-contrast passes on the fixed element</p>    </section>
+  </article>
+  <article class="issue sev-serious" aria-labelledby="issue-9136807b7d72">
+    <h3 id="issue-9136807b7d72">&lt;html&gt; element must have a lang attribute</h3>
+    <p>
+      <span class="tag t-serious">Serious</span>
+<span class="tag">WCAG 3.1.1 Language of Page (A)</span>      <span class="tag">axe-core rules</span>
+    </p>
+    <p>Ensure every HTML document has a lang attribute</p>
+<p>Fix any of the following:
+  The &lt;html&gt; element does not have a lang attribute</p>    <dl class="facts">
+      <dt>Page</dt><dd><a href="http://127.0.0.1:8765/about.html">Fixture shop - About</a> (http://127.0.0.1:8765/about.html)</dd>
+      <dt>Element</dt><dd><code>html</code></dd>
+<dt>Learn more</dt><dd><a href="https://www.w3.org/WAI/WCAG22/quickref/#language-of-page">Understanding WCAG 3.1.1</a></dd>    </dl>
+    <details><summary>HTML of the element</summary><pre><code>&lt;html&gt;</code></pre></details>
+    <section class="fix" aria-label="Fix">
+      <h4>Fix <span class="tag t-verified">Verified in browser</span></h4>
+      <p>Declare the page language so screen readers pronounce it correctly; &#34;en&#34; was guessed from the page text - check it.</p>
+<p>Before:</p><pre><code>&lt;html&gt;...&lt;/html&gt;</code></pre>      <p>After:</p><pre><code>&lt;html lang=&#34;en&#34;&gt;</code></pre>
+<p>Verification: axe rule html-has-lang passes on the fixed element</p>    </section>
+  </article>
+  <article class="issue sev-serious" aria-labelledby="issue-95950532a5a0">
+    <h3 id="issue-95950532a5a0">All touch targets must be 24px large, or leave sufficient space</h3>
+    <p>
+      <span class="tag t-serious">Serious</span>
+<span class="tag">WCAG 2.5.8 Target Size (Minimum) (AA)</span>      <span class="tag">axe-core rules</span>
+    </p>
+    <p>Ensure touch targets have sufficient size and space</p>
+<p>Fix any of the following:
+  Target has insufficient size (177px by 22px, should be at least 24px by 24px)
+  Target has insufficient space to its closest neighbors. Safe clickable space has a diameter of 23px instead of at least 24px.</p>    <dl class="facts">
+      <dt>Page</dt><dd><a href="http://127.0.0.1:8765/contact.html">Fixture shop - Contact</a> (http://127.0.0.1:8765/contact.html)</dd>
+      <dt>Element</dt><dd><code>input</code></dd>
+<dt>Learn more</dt><dd><a href="https://www.w3.org/WAI/WCAG22/quickref/#target-size-minimum">Understanding WCAG 2.5.8</a></dd>    </dl>
+<img class="evidence" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAuANEDASIAAhEBAxEB/8QAGgABAQEBAQEBAAAAAAAAAAAAAAYEAgUDB//EADUQAAAEAwcCAwUJAQAAAAAAAAABAgMEBhEFEhYhZpTiFDETIjZBVZGz0gcVI1FzdIGDsjL/xAAYAQEBAQEBAAAAAAAAAAAAAAAAAQIDBP/EACURAQABAwEHBQAAAAAAAAAAAAABAgMREgQTMVGx0fAhQWGh8f/aAAwDAQACEQMRAD8A/TgATRTnDOmo4KyLajWSUaUvw0JfbXQ6HQ6gKUBNYv03MWx5Bi/TcxbHkApQE1i/TcxbHkGL9NzFseQClATWL9NzFseQYv03MWx5AKUBNYv03MWx5Bi/TcxbHkApQE1i/TcxbHkGL9NzFseQClATWL9NzFseQYv03MWx5AKUBNYv03MWx5Bi/TcxbHkApQE1i/TcxbHkGL9NzFseQClATWL9NzFseQYv03MWx5AKUBNYv03MWx5Bi/TcxbHkApQEyuc2mkG4/YFvstJKq3HIKiUF7TM69h7qo5npWYhq88iIIjaud11KpUrT2Z5gNIDF17nu+K+Lf1h17nu+K+Lf1gNoDF17nu+K+Lf1gA2ia+zv0RZ39nzFClE19nfoizv7PmKAUoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADzZl9MWt+ye/wYxWX6elz9Jr5ChtmX0xa37J7/AAYxWX6elz9Jr5CgHqgAAAAADUI2GsSwXojp7JmqNYJxSlIhYK0k3S7md1JVP8zFkJa0FRRJmA0ssnCIiEuPO+KZOoJLDSlG2m7S+RFVJmoqKofsHexa3szHnFJnD6YQ1JMW+4hhDUkxb7iNsx2lFWPAO2ijwThodKTWg0GpbpmoiukdSJBZl5vN3PLLP7txMdEWjEpYOHJiFeSyttaVXl1QhZqJZHQqEvtdOt3uVcsxZqmnV57d4MvJblRDqTU3M8wLSSjSZpj6lUjoZdu5GRl/A6whqSYt9xHVhOPkv7vs/p2GIZ59bxKaM/KqJdShKKKIiyQupnWnloR50220qOKMspMDEts+JEqSq+2pZK/CcMqkSk1LI8vzofsoeqrOK9Oef0Z9GDCGpJi33EcqlRCFISuZ5gSpxV1BHH0NR0M6FlmdCM/4Mej95v3uquN9D1PSXKH4t7xPCv1rSl/K7Tt5q18o5t1tZx1juQyGepKLUhC3CyQRsuV7ZmWRHSpVoRVLuUpszqxPz0MsWENSTFvuIYQ1JMW+4jazaUVFIZhmfBRFuKfJTq0GpsiZc8NSiSRkdTMyomuRGeZ0or5laloxcbDQ8G1Cspdaf8Rx01OGhbTiUKIkldvJqeR1IzrXKlFWNnrnzlntJlmwhqSYt9xDCGpJi33EfRu3opECmOiIdk23rOcjmmW1HVBIJB3VLP8A6NV8sySVKU83ccyjMuIOrTSvT3Dv+F4Vb17K7fX2u96517FSp2rZrlNM1Twj86mYc4Q1JMW+4hhDUkxb7iKUB51TWENSTFvuIYQ1JMW+4ilABNYQ1JMW+4hhDUkxb7iKUAE1hDUkxb7iGENSTFvuIpQATWENSTFvuIYQ1JMW+4ilABMrkxp1Btv2/b7zSiottyNqlZe0jKnYe6qBZ6VmHavMohyImrndFCoVK19mWY0gAxdA57wivg39AdA57wivg39A2gAxdA57wivg39ADaAD/2Q==" alt="Screenshot of the form field that fails WCAG 2.5.8 Target Size (Minimum)">    <details><summary>HTML of the element</summary><pre><code>&lt;input type=&#34;text&#34; name=&#34;email&#34;&gt;</code></pre></details>
+    <section class="fix" aria-label="Fix">
+      <h4>Fix <span class="tag t-verified">Verified in browser</span></h4>
+      <p>Make the target at least 24 by 24 CSS pixels (WCAG 2.5.8).</p>
+<p>Before:</p><pre><code>&lt;input type=&#34;text&#34; name=&#34;email&#34;&gt;</code></pre>      <p>After:</p><pre><code>input { display: inline-block; min-width: 24px; min-height: 24px; }</code></pre>
+<p>Verification: axe rule target-size passes on the fixed element</p>    </section>
+  </article>
+  <article class="issue sev-serious" aria-labelledby="issue-448689003230">
+    <h3 id="issue-448689003230">All touch targets must be 24px large, or leave sufficient space</h3>
+    <p>
+      <span class="tag t-serious">Serious</span>
+<span class="tag">WCAG 2.5.8 Target Size (Minimum) (AA)</span>      <span class="tag">axe-core rules</span>
+    </p>
+    <p>Ensure touch targets have sufficient size and space</p>
+<p>Fix any of the following:
+  Target has insufficient size (85px by 19px, should be at least 24px by 24px)
+  Target has insufficient space to its closest neighbors. Safe clickable space has a diameter of 19px instead of at least 24px.</p>    <dl class="facts">
+      <dt>Page</dt><dd><a href="http://127.0.0.1:8765/contact.html">Fixture shop - Contact</a> (http://127.0.0.1:8765/contact.html)</dd>
+      <dt>Element</dt><dd><code>a</code></dd>
+<dt>Learn more</dt><dd><a href="https://www.w3.org/WAI/WCAG22/quickref/#target-size-minimum">Understanding WCAG 2.5.8</a></dd>    </dl>
+<img class="evidence" src="data:image/jpeg;base64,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" alt="Screenshot of the link that fails WCAG 2.5.8 Target Size (Minimum)">    <details><summary>HTML of the element</summary><pre><code>&lt;a href=&#34;/&#34;&gt;Back to home&lt;/a&gt;</code></pre></details>
+    <section class="fix" aria-label="Fix">
+      <h4>Fix <span class="tag t-verified">Verified in browser</span></h4>
+      <p>Make the target at least 24 by 24 CSS pixels (WCAG 2.5.8).</p>
+<p>Before:</p><pre><code>&lt;a href=&#34;/&#34;&gt;Back to home&lt;/a&gt;</code></pre>      <p>After:</p><pre><code>a { display: inline-block; min-width: 24px; min-height: 24px; }</code></pre>
+<p>Verification: axe rule target-size passes on the fixed element</p>    </section>
+  </article>
+  <article class="issue sev-serious" aria-labelledby="issue-d0f1f1acaa4d">
+    <h3 id="issue-d0f1f1acaa4d">Image text alternative is not meaningful</h3>
+    <p>
+      <span class="tag t-serious">Serious</span>
+<span class="tag">WCAG 1.1.1 Non-text Content (A)</span>      <span class="tag">Vision AI, confidence 100%</span>
+    </p>
+    <p>Image alt text uses a file name instead of describing the tree image. Replace with descriptive alt text.</p>
+    <dl class="facts">
+      <dt>Page</dt><dd><a href="http://127.0.0.1:8765/gallery.html">Fixture shop - Gallery</a> (http://127.0.0.1:8765/gallery.html)</dd>
+      <dt>Element</dt><dd><code>html &gt; body &gt; main &gt; img:nth-of-type(1)</code></dd>
+<dt>Learn more</dt><dd><a href="https://www.w3.org/WAI/WCAG22/quickref/#non-text-content">Understanding WCAG 1.1.1</a></dd>    </dl>
+<img class="evidence" src="data:image/jpeg;base64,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" alt="Screenshot of the image that fails WCAG 1.1.1 Non-text Content">    <details><summary>HTML of the element</summary><pre><code>&lt;img src=&#34;photo.svg&#34; alt=&#34;image123.jpg&#34; width=&#34;240&#34; height=&#34;160&#34; data-accessagent-vision=&#34;e1&#34;&gt;</code></pre></details>
+    <section class="fix" aria-label="Fix">
+      <h4>Fix <span class="tag t-verified">Verified in browser</span><span class="tag">suggested by AI, review the wording</span></h4>
+      <p>Added a meaningful alt text describing the apple tree image.</p>
+<p>Before:</p><pre><code>&lt;img src=&#34;photo.svg&#34; alt=&#34;image123.jpg&#34; width=&#34;240&#34; height=&#34;160&#34;&gt;</code></pre>      <p>After:</p><pre><code>&lt;img src=&#34;photo.svg&#34; alt=&#34;An apple tree in a field against a blue sky&#34; width=&#34;240&#34; height=&#34;160&#34;&gt;</code></pre>
+<p>Verification: the vision model no longer sees the problem</p>    </section>
+  </article>
+  <article class="issue sev-serious" aria-labelledby="issue-9571335327ae">
+    <h3 id="issue-9571335327ae">Link text does not describe its purpose</h3>
+    <p>
+      <span class="tag t-serious">Serious</span>
+<span class="tag">WCAG 2.4.4 Link Purpose (In Context) (A)</span>      <span class="tag">Vision AI, confidence 100%</span>
+    </p>
+    <p>Link text uses uninformative &#39;click here&#39; text. Use descriptive text explaining the destination.</p>
+    <dl class="facts">
+      <dt>Page</dt><dd><a href="http://127.0.0.1:8765/gallery.html">Fixture shop - Gallery</a> (http://127.0.0.1:8765/gallery.html)</dd>
+      <dt>Element</dt><dd><code>html &gt; body &gt; main &gt; p &gt; a</code></dd>
+<dt>Learn more</dt><dd><a href="https://www.w3.org/WAI/WCAG22/quickref/#link-purpose-in-context">Understanding WCAG 2.4.4</a></dd>    </dl>
+<img class="evidence" src="data:image/jpeg;base64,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" alt="Screenshot of the link that fails WCAG 2.4.4 Link Purpose (In Context)">    <details><summary>HTML of the element</summary><pre><code>&lt;a href=&#34;about.html&#34; data-accessagent-vision=&#34;e4&#34;&gt;click here&lt;/a&gt;</code></pre></details>
+    <section class="fix" aria-label="Fix">
+      <h4>Fix <span class="tag t-verified">Verified in browser</span><span class="tag">suggested by AI, review the wording</span></h4>
+      <p>Replaced uninformative link text with descriptive text explaining the destination.</p>
+<p>Before:</p><pre><code>&lt;a href=&#34;about.html&#34;&gt;click here&lt;/a&gt;</code></pre>      <p>After:</p><pre><code>&lt;a href=&#34;about.html&#34;&gt;learn about our growing process&lt;/a&gt;</code></pre>
+<p>Verification: the vision model no longer sees the problem</p>    </section>
+  </article>
+  <h2>Moderate issues (1)</h2>
+  <article class="issue sev-moderate" aria-labelledby="issue-adae4df8c6f0">
+    <h3 id="issue-adae4df8c6f0">No skip link to the main content</h3>
+    <p>
+      <span class="tag t-moderate">Moderate</span>
+<span class="tag">WCAG 2.4.1 Bypass Blocks (A)</span>      <span class="tag">Keyboard test</span>
+    </p>
+    <p>Keyboard users must press Tab 11 times before reaching the main content and there is no &#39;Skip to main content&#39; link at the start of the page.</p>
+    <dl class="facts">
+      <dt>Page</dt><dd><a href="http://127.0.0.1:8765/">Fixture shop - Home</a> (http://127.0.0.1:8765/)</dd>
+      <dt>Element</dt><dd><code>html &gt; body &gt; main</code></dd>
+<dt>Learn more</dt><dd><a href="https://www.w3.org/WAI/WCAG22/quickref/#bypass-blocks">Understanding WCAG 2.4.1</a></dd>    </dl>
+<img class="evidence" src="data:image/jpeg;base64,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" alt="Screenshot of the element that fails WCAG 2.4.1 Bypass Blocks">    <details><summary>HTML of the element</summary><pre><code>&lt;main&gt;
+    &lt;h1 data-accessagent-vision=&#34;e12&#34;&gt;Welcome&lt;/h1&gt;
+    &lt;!-- BUG image-alt (WCAG 1.1.1): informative image without</code></pre></details>
+    <section class="fix" aria-label="Fix">
+      <h4>Fix <span class="tag t-verified">Verified in browser</span></h4>
+      <p>Add a &#39;Skip to main content&#39; link as the first focusable element.</p>
+<p>Before:</p><pre><code>&lt;main&gt;...&lt;/main&gt;</code></pre>      <p>After:</p><pre><code>&lt;main id=&#34;main-content&#34;&gt;...&lt;/main&gt;
+&lt;a class=&#34;accessagent-skip-link&#34; href=&#34;#main-content&#34;&gt;Skip to main content&lt;/a&gt;
+.accessagent-skip-link { position: absolute; left: -10000px; top: 0; }
+.accessagent-skip-link:focus { left: 0.5rem; top: 0.5rem; z-index: 10000; padding: 0.5rem 1rem; background: #ffffff; color: #1a1a1a; outline: 3px solid #1a5fb4; }</code></pre>
+<p>Verification: the keyboard agent no longer finds the problem</p>    </section>
+  </article>
+</main>
+<footer>
+  <p>Generated by AccessAgent 0.0.1. Agents: axe, vision, keyboard, fix. axe-core 4.14.1.
+  Automated testing finds only part of all accessibility barriers; test with real users and assistive technology too.</p>
+</footer>
+</body>
+</html>

@@ -8,14 +8,12 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-<!-- TODO(live demo): replace this line with the Hugging Face Space link once it exists,
-     e.g. https://huggingface.co/spaces/<hf-user>/accessagent (see docs/DEPLOY.md, step 5). -->
-**Live demo:** _coming soon_
+**Showcase:** [xhamadi.github.io/accessagent](https://xhamadi.github.io/accessagent): example
+reports, a demo video, benchmark charts and the security design. The showcase is a static
+site; the scanner itself runs [on your own computer](#run-it-locally) or in Docker, because it
+drives a real browser and calls an LLM.
 
-<!-- DEMO GIF PLACEHOLDER: record a scan from start to report (about 20 s), save it as
-     docs/demo.gif, then replace this comment with:
-     ![Demo: a scan from start to the finished report](docs/demo.gif) -->
-> _Demo GIF coming soon._
+![Demo: the web app scans a test site, shows live progress, the results with verified fixes, and the report](docs/demo.gif)
 
 ---
 
@@ -141,7 +139,7 @@ page and every LLM answer as hostile:
   model output is validated against strict schemas.
 - **Abuse limits:** per-IP rate limits, scan-time budgets and a daily LLM budget.
 
-An **independent review** found 10 problems in the first version, and a re-check found 3 more
+An **independent review** found 10 problems in the first version, and a re-check found 4 more
 in the fixes. Each was fixed in its own commit with a regression test that fails without the
 fix; what cannot be fully fixed in code (DNS rebinding, cloaking, shared IP addresses) is
 documented as a residual risk. See
@@ -171,7 +169,7 @@ python -m accessagent scan https://example.com --max-pages 5 --fix --out results
 # Web app at http://127.0.0.1:8000/
 python -m accessagent serve
 
-# Docker (the same image as the online demo)
+# Docker (self-hosting; see docs/DEPLOY.md)
 docker build -t accessagent .
 docker run -p 7860:7860 -e GEMINI_API_KEY=your-key accessagent
 ```
@@ -220,7 +218,7 @@ All settings are documented in [.env.example](.env.example). Useful CLI options:
 | [docs/SCORING.md](docs/SCORING.md) | How the score is computed |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Where scan time goes |
 | [SECURITY.md](SECURITY.md) | Security design and how to report a vulnerability |
-| [docs/DEPLOY.md](docs/DEPLOY.md) | Publishing to GitHub and Hugging Face Spaces |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | GitHub Pages showcase and self-hosting with Docker |
 
 ## License
 

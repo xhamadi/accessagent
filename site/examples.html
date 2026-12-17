@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Example reports - AccessAgent</title>
+  <meta name="description" content="Two real AccessAgent reports, made by scanning the project's own test websites with the vision LLM and verified fixes.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html">AccessAgent</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="examples.html" aria-current="page">Example reports</a></li>
+          <li><a href="benchmark.html">Benchmark</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="https://github.com/xhamadi/accessagent">Source code on GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <h1>Example reports</h1>
+    <p class="lead">
+      These are unedited reports from AccessAgent. Both scans ran on 18 December 2026 with the
+      vision LLM (<code>gemini-3.5-flash-lite</code>) and with fixes switched on.
+    </p>
+    <p>
+      Only AccessAgent's own test websites were scanned, served on the local computer
+      (<code>127.0.0.1</code>). They contain deliberate accessibility bugs. No real website was
+      scanned for these examples.
+    </p>
+
+    <ul class="grid">
+      <li class="card">
+        <h2>Seeded benchmark site</h2>
+        <p>A small library website with 50 deliberately seeded bugs, used for the
+          <a href="benchmark.html">benchmark</a>.</p>
+        <ul>
+          <li>8 pages loaded (the home page under two addresses, <code>/</code> and
+            <code>/index.html</code>)</li>
+          <li>48 issues: 24 from axe-core, 14 from the vision LLM, 10 from the keyboard agent</li>
+          <li>36 fixes: 31 verified, 4 failed, 1 could not be checked</li>
+          <li>Score 52 of 100; 85 with the verified fixes applied</li>
+        </ul>
+        <p><a class="button" href="reports/seeded-site.html">Open the seeded site report</a></p>
+      </li>
+      <li class="card">
+        <h2>Test fixture site</h2>
+        <p>The small shop website used by AccessAgent's automated tests. It also contains traps
+          for the scanner itself.</p>
+        <ul>
+          <li>6 addresses tried: 5 pages scanned, 1 refused because it redirects to an internal
+            address</li>
+          <li>4 requests to internal addresses blocked, such as the cloud metadata address
+            <code>169.254.169.254</code></li>
+          <li>11 issues: 7 from axe-core, 3 from the vision LLM, 1 from the keyboard agent</li>
+          <li>11 fixes, all verified; score 78, and 100 with the fixes</li>
+        </ul>
+        <p><a class="button" href="reports/fixture-site.html">Open the fixture site report</a></p>
+      </li>
+    </ul>
+
+    <h2>How to read a report</h2>
+    <ul>
+      <li><strong>Score:</strong> 0 to 100, weighted by severity and by how many pages are
+        affected. The second score assumes every verified fix is applied.
+        <a href="https://github.com/xhamadi/accessagent/blob/main/docs/SCORING.md">How the score is computed</a>.</li>
+      <li><strong>Issues</strong> are grouped by WCAG 2.2 success criterion, each with the agent
+        that found it, the element, a screenshot of the element and the pages it appears on.</li>
+      <li><strong>Fixes</strong> show the code change and its status: <em>verified</em> means the
+        same check passed again after the fix was applied in AccessAgent's browser;
+        <em>failed</em> means it did not.</li>
+      <li>The report also lists every page with its own score, and any page that could not be
+        scanned, with the reason.</li>
+    </ul>
+    <p>
+      To make your own report, <a href="https://github.com/xhamadi/accessagent#run-it-locally">run
+      AccessAgent locally</a>; the same command produces a JSON file for further processing.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>AccessAgent is open source under the MIT License.
+        <a href="https://github.com/xhamadi/accessagent">Source code on GitHub</a>.</p>
+      <p>This site was audited with AccessAgent itself.</p>
+    </div>
+  </footer>
+</body>
+</html>

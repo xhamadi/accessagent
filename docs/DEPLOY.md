@@ -1,15 +1,22 @@
-# Deploying AccessAgent (GitHub + Hugging Face Spaces)
+# Publishing AccessAgent (GitHub, GitHub Pages, self-hosting with Docker)
 
-This is a step-by-step checklist for publishing the code on GitHub and running the web app as a
-free **Hugging Face Docker Space**. You need a GitHub account and a Hugging Face account. Docker is
-**not** needed on your own computer: Hugging Face builds the image from the `Dockerfile`.
+AccessAgent is published in two parts:
 
-Commands are for PowerShell in `D:\Projects\AccessAgent`. The GitHub user is `xhamadi`; replace
-`<hf-user>` with your Hugging Face user name once you have one.
+- **The code** on GitHub: https://github.com/xhamadi/accessagent
+- **A static showcase** on GitHub Pages: https://xhamadi.github.io/accessagent. It shows what
+  AccessAgent does, example reports, the benchmark and the security design. It is plain HTML
+  and CSS from the `site/` folder; it does not run scans.
+
+The scanner itself runs on your own computer (see the README) or in Docker on a server you
+control (section 4). There is no free public hosting of the web app: it drives a real browser
+and calls an LLM, and free Docker hosting (for example Hugging Face Docker Spaces) now needs a
+paid plan.
+
+Commands are for PowerShell in `D:\Projects\AccessAgent`.
 
 ---
 
-## 0. Before you publish
+## 0. Before you push
 
 1. Make sure the working tree is clean and the tests pass:
 
@@ -33,155 +40,153 @@ Commands are for PowerShell in `D:\Projects\AccessAgent`. The GitHub user is `xh
    git ls-files .env
    ```
 
-4. GitHub links already point to `xhamadi/accessagent` (README badge, `pyproject.toml`, the
-   crawler's user agent). The live-demo link in `README.md` is a TODO until the Space exists.
-   If your own `.env` sets `USER_AGENT`, update the URL in it too (or delete that line).
+---
+
+## 1. GitHub repository (done)
+
+The public repository exists and `main` is pushed. The `CI` workflow runs five jobs on every
+push: Ruff, Secret scan, Tests (with a real Chromium), Dependency audit and Docker image. CI
+needs no secrets and never calls a real LLM.
+
+Repository settings still to do:
+
+- **Settings -> Security -> Private vulnerability reporting -> Enable.** `SECURITY.md` tells
+  people to report problems this way.
+- **About** (gear icon on the main page): a description, the website
+  `https://xhamadi.github.io/accessagent`, and the topics `accessibility`, `wcag`, `a11y`,
+  `llm`, `langgraph`, `playwright`.
 
 ---
 
-## 1. Create the GitHub repository and push
+## 2. Turn on GitHub Pages (once)
 
-1. On GitHub: **New repository** -> name `accessagent`, **Public**, and **do not** add a README,
-   license or `.gitignore` (the project already has them).
-2. Connect and push:
+1. **Settings -> Pages -> Build and deployment -> Source: GitHub Actions.**
+2. Push `main`. The `Pages` workflow (`.github/workflows/pages.yml`) uploads `site/` and
+   publishes it. It runs only when something in `site/` or the workflow changes, and it can be
+   started by hand under **Actions -> Pages -> Run workflow**.
+3. After a minute, open https://xhamadi.github.io/accessagent and check every page and the two
+   example reports.
 
-   ```powershell
-   git remote add origin https://github.com/xhamadi/accessagent.git
-   git push -u origin main
-   ```
-
-   Git asks you to sign in through the browser the first time.
-3. Open the **Actions** tab. The `CI` workflow runs four jobs: Ruff, Secret scan, Tests (with a
-   real Chromium; about 10 minutes) and Dependency audit. All four should turn green. CI needs no
-   secrets and never calls a real LLM.
-4. Repository settings:
-   - **Settings -> Security -> Private vulnerability reporting -> Enable.** `SECURITY.md` tells
-     people to report problems this way.
-   - **About** (gear icon on the main page): add a description, the topics
-     `accessibility`, `wcag`, `a11y`, `llm`, `langgraph`, `playwright`, and later the Space URL.
+The workflow has no secrets and no build step; it publishes exactly the files in `site/`.
 
 ---
 
-## 2. Create the Hugging Face Space
+## 3. Update the showcase
 
-1. On Hugging Face: **New -> Space**.
-   - Space name: `accessagent`
-   - License: MIT
-   - SDK: **Docker** -> **Blank** template
-   - Hardware: **CPU basic (free)**
-   - Visibility: Public
-2. Hugging Face reads the Space settings from YAML at the top of the Space's `README.md`. Add
-   this block at the very top of `README.md` (GitHub shows it as a small table, which is
-   normal), then commit:
+Preview it locally before pushing:
 
-   ```yaml
-   ---
-   title: AccessAgent
-   emoji: ♿
-   colorFrom: blue
-   colorTo: green
-   sdk: docker
-   app_port: 7860
-   pinned: false
-   license: mit
-   short_description: AI accessibility auditor for WCAG 2.2 AA with verified fixes
-   ---
-   ```
+```powershell
+.\.venv\Scripts\python.exe -m http.server 8080 --bind 127.0.0.1 --directory site
+```
 
-3. Create a Hugging Face **access token** with *write* permission (Settings -> Access Tokens).
-   Never paste it into a file in the project.
-4. Push the same code to the Space:
+Then open http://127.0.0.1:8080/.
 
-   ```powershell
-   git remote add space https://huggingface.co/spaces/<hf-user>/accessagent
-   git push space main
-   ```
+**Example reports** (`site/reports/`) are standalone HTML reports of AccessAgent's own test
+sites, never of real websites. To make them again (uses the LLM if a key is in `.env`):
 
-   When git asks for a password, paste the access token (user name: your Hugging Face user).
-   Hugging Face rejects binary files that are not stored with Git Xet/LFS. The repository has
-   none today; if you add `docs/demo.gif`, keep it on GitHub only or follow the Hugging Face
-   instructions for binary files.
-5. The Space page shows **Building**, then **Running**. The first build takes several minutes
-   (it downloads Chromium). Build output is under **Logs -> Build**.
+```powershell
+# terminal 1: the seeded benchmark site and the fixture site
+.\.venv\Scripts\python.exe -m http.server 8770 --bind 127.0.0.1 --directory benchmark\site
+.\.venv\Scripts\python.exe tests\fixtures\serve_site.py 8765
+# terminal 2
+.\.venv\Scripts\python.exe -m accessagent scan http://127.0.0.1:8770/ --allow-localhost --fix --max-pages 8 --out results\seeded\scan.json
+.\.venv\Scripts\python.exe -m accessagent scan http://127.0.0.1:8765/ --allow-localhost --fix --max-pages 6 --out results\fixture\scan.json
+```
 
----
+Copy `results\seeded\scan.html` to `site\reports\seeded-site.html` and
+`results\fixture\scan.html` to `site\reports\fixture-site.html`, and update the numbers in
+`site\examples.html`.
 
-## 3. Add the Gemini key as a Space secret
+**Demo video and GIF:**
 
-The key is never in the image or the repository. In the Space: **Settings -> Variables and
-secrets**.
+```powershell
+.\.venv\Scripts\python.exe scripts\record_demo.py --out site\media\demo.mp4 --frames demo-frames
+python scripts\make_demo_gif.py demo-frames --out docs\demo.gif   # needs Pillow
+```
 
-1. **New secret**: name `GEMINI_API_KEY`, value: your key. Secrets are passed to the container as
-   environment variables and are not visible to visitors.
-2. **New variable** (not secret) for any setting you want to change from `.env.example`, for
-   example:
+`record_demo.py` starts the seeded test site and the web app on 127.0.0.1, drives the web app
+with Playwright and encodes the MP4 in the browser itself (no ffmpeg needed). The video must
+stay under 2 minutes; the GIF under 5 MB.
 
-   | Variable | Suggested value | Why |
-   |----------|-----------------|-----|
-   | `API_LLM_CALLS_PER_DAY` | `500` | Protects your free-tier quota (all visitors together). |
-   | `API_LLM_CALLS_PER_DAY_PER_IP` | `100` | One visitor cannot use the whole budget. |
-   | `MAX_PAGES_PER_SCAN` | `3` | Keeps scans short on the free CPU. |
+**Accessibility of the showcase:** after a change, scan it with AccessAgent (with the preview
+server above running) and fix what it reports:
 
-3. The Space restarts after each change. Without the secret, the app still works: scans use
-   axe-core and the keyboard agent only.
+```powershell
+.\.venv\Scripts\python.exe -m accessagent scan http://127.0.0.1:8080/ --allow-localhost --max-pages 10 --fix --out results\site\scan.json
+```
 
 ---
 
-## 4. Check the proxy and per-IP settings (important)
+## 4. Self-hosting the web app with Docker
+
+The `Dockerfile` builds the full web app: Python 3.11, Playwright's Chromium, a non-root user
+(UID 1000), port 7860 and a health check. The CI `Docker image` job builds and checks it on
+every push.
+
+```bash
+docker build -t accessagent .
+docker run -d --name accessagent -p 7860:7860 --env-file accessagent.env accessagent
+```
+
+`accessagent.env` holds your settings on the server, for example:
+
+```
+GEMINI_API_KEY=your-key
+API_LLM_CALLS_PER_DAY=500
+API_LLM_CALLS_PER_DAY_PER_IP=100
+MAX_PAGES_PER_SCAN=3
+```
+
+Never put the key in the image or the repository. Without a key the app still works: scans use
+axe-core and the keyboard agent only. All settings are documented in `.env.example`.
+
+**Data:** scan history, reports and the LLM cache live under `/home/user/data` in the container.
+Mount a volume there (`-v accessagent-data:/home/user/data`) to keep them across restarts. Old
+scans expire after `API_KEEP_SCANS_DAYS`.
+
+**Network:** AccessAgent's SSRF guard refuses private and internal addresses, but DNS rebinding
+stays a residual risk (see `SECURITY.md`). On a public server, add egress firewall rules that
+block private address ranges from the container as a second layer. Keep
+`ALLOW_LOCALHOST=false` (the default).
+
+### Check the proxy and per-IP settings
 
 All per-visitor limits (scans per hour, queue, scan time, LLM share) count by client address.
-On Hugging Face, the app sees the platform proxy's address, not the visitor's, so with the
-default `TRUST_PROXY_HEADERS=false` **all visitors share one set of limits**: one busy visitor
-can block everybody. To fix that, find out how many proxies add themselves to
-`X-Forwarded-For`, then trust exactly that many.
+Behind a reverse proxy (nginx, Caddy, a cloud load balancer) the app sees the proxy's address,
+so with the default `TRUST_PROXY_HEADERS=false` **all visitors share one set of limits**. To fix
+that, find out how many proxies add themselves to `X-Forwarded-For`, then trust exactly that
+many.
 
-1. In the Space, add the variable `LOG_LEVEL` = `DEBUG` (temporarily).
-2. Open the Space and start one scan of `https://example.com/`.
-3. Open **Logs -> Container** and find the line starting with `Client address check:`. It
-   shows the socket address, the `X-Forwarded-For` entries, and the key the limits used.
-4. Look up your own public IP address (for example by searching "what is my IP"). In the
-   `X-Forwarded-For` list, count from the **end**: if your address is the last entry, the hop
-   count is 1; second to last, 2; and so on.
-5. Set the variables `TRUST_PROXY_HEADERS` = `true` and `TRUSTED_PROXY_HOPS` = that number.
+1. Set `LOG_LEVEL=DEBUG` (temporarily) and restart the container.
+2. Start one scan of `https://example.com/` from your browser.
+3. In `docker logs accessagent`, find the line starting with `Client address check:`. It shows
+   the socket address, the `X-Forwarded-For` entries and the key the limits used.
+4. Look up your own public IP address. In the `X-Forwarded-For` list, count from the **end**:
+   if your address is the last entry, the hop count is 1; second to last, 2; and so on.
+5. Set `TRUST_PROXY_HEADERS=true` and `TRUSTED_PROXY_HOPS` to that number, and restart.
 6. Repeat steps 2 and 3. The `limit key` must now be your own address (or, on IPv6, the /56
-   network it belongs to). Try it from a second network too (for example your phone on mobile
-   data): the two must get different keys.
-7. Set `LOG_LEVEL` back to `INFO` (the debug lines contain visitor addresses).
+   network it belongs to). Try a second network too (for example a phone on mobile data): the
+   two must get different keys.
+7. Set `LOG_LEVEL=INFO` again (the debug lines contain visitor addresses).
 
 **Why not just trust the header?** Everything before the trusted entries is written by the
 visitor and can be faked. With too large a hop count, a visitor can choose their own key and
 escape every limit; with too small a count, everyone shares the proxy's key. If you are unsure,
 leave `TRUST_PROXY_HEADERS=false`: that is safe, only stricter.
 
----
+### Check the deployment
 
-## 5. Check the deployment
-
-- `https://<hf-user>-accessagent.hf.space/healthz` returns `{"status":"ok"}`.
+- `/healthz` returns `{"status":"ok"}`.
 - Scan a small site you know. The report opens and shows the vision findings (if the key is set).
 - Try `http://127.0.0.1/` and `http://169.254.169.254/`: both must be refused with a short
   message that does not show any address.
-- Start more scans than `API_SCANS_PER_HOUR_PER_IP` allows: the extra one is refused with HTTP 429.
-- Update the live link in `README.md` and the GitHub **About** box.
+- Start more scans than `API_SCANS_PER_HOUR_PER_IP` allows: the extra one is refused with
+  HTTP 429.
 
 ---
 
-## 6. Things to know about the free Space
-
-- **Data is not kept** across restarts and rebuilds: scan history, reports and the LLM cache
-  live in the container. That is fine for a demo; old scans also expire after
-  `API_KEEP_SCANS_DAYS`. (Persistent storage is a paid Hugging Face option; AccessAgent does not
-  need it.)
-- **The Space sleeps** after a period without visitors and takes a minute to wake up.
-- **No outbound firewall.** Hugging Face Spaces do not let you set network egress rules, so the
-  SSRF guard in AccessAgent is the only protection against scanning internal addresses, and DNS
-  rebinding stays a residual risk (see `SECURITY.md`). On a server you control, add egress rules
-  that block private address ranges as a second layer.
-- **One scan at a time** by default (`API_MAX_CONCURRENT_SCANS=1`), because the free CPU is small.
-
-## 7. Later updates
+## 5. Later updates
 
 ```powershell
-git push origin main   # GitHub (CI runs)
-git push space main    # Hugging Face (rebuilds the Space)
+git push origin main   # CI runs; Pages redeploys if site/ changed
 ```

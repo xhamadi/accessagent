@@ -1,11 +1,11 @@
-# AccessAgent web app, built for a Hugging Face Docker Space (works with plain Docker too).
+# AccessAgent web app, for self-hosting with Docker (see docs/DEPLOY.md, section 4).
 #
 #   docker build -t accessagent .
-#   docker run -p 7860:7860 -e GEMINI_API_KEY=... accessagent
+#   docker run -p 7860:7860 --env-file accessagent.env accessagent
 #
-# Hugging Face builds this file itself; nothing here needs Docker on your own machine.
-# Secrets (GEMINI_API_KEY) are never part of the image: set them as Space secrets, which arrive
-# as environment variables and override the defaults below.
+# CI builds and checks this image on every push.
+# Secrets (GEMINI_API_KEY) are never part of the image: pass them as environment variables
+# (for example with --env-file); they override the defaults below.
 
 FROM python:3.11-slim
 
@@ -41,15 +41,15 @@ RUN python -m playwright install --with-deps chromium
 COPY .env.example ./.env
 
 # --- Run as a non-root user ----------------------------------------------------------------
-# Hugging Face runs Docker Spaces with user ID 1000; the scanner browser never runs as root.
+# A fixed non-root user (UID 1000); the scanner browser never runs as root.
 RUN useradd --create-home --uid 1000 user \
     && mkdir -p /home/user/data \
     && chown -R user:user /home/user/data
 USER user
 
-# Scan history, reports and the LLM cache live in the user's home (writable). Free Spaces lose
-# them on restart; with Hugging Face persistent storage (mounted at /data), set these three as
-# Space variables pointing under /data. BROWSER_CHANNEL empty = Playwright's bundled Chromium.
+# Scan history, reports and the LLM cache live in the user's home (writable). Mount a volume on
+# /home/user/data to keep them across restarts. BROWSER_CHANNEL empty = Playwright's bundled
+# Chromium.
 ENV HOME=/home/user \
     DATABASE_PATH=/home/user/data/accessagent.db \
     DATA_DIR=/home/user/data/scans \
@@ -63,5 +63,5 @@ EXPOSE 7860
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD python -c "import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:7860/healthz', timeout=4); sys.exit(0)" || exit 1
 
-# 0.0.0.0 so the platform's proxy can reach the app; 7860 is the Hugging Face default port.
+# 0.0.0.0 so a reverse proxy or the published port can reach the app.
 CMD ["accessagent", "serve", "--host", "0.0.0.0", "--port", "7860"]

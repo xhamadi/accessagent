@@ -91,9 +91,9 @@ fix has a regression test that fails without it. Tests cannot prove the absence 
   but it is a page-level defence. Network egress rules (below) are the backstop for any request
   that does not go through the guard.
 - **Proxy setup**: per-IP limits are only as good as the client address the app sees. On a
-  platform with its own proxy (Hugging Face Spaces), check the real `X-Forwarded-For` header
+  deployment behind a reverse proxy, check the real `X-Forwarded-For` header
   and set `TRUST_PROXY_HEADERS` / `TRUSTED_PROXY_HOPS`; otherwise all users share one limit.
-  How to check it: `docs/DEPLOY.md`, step 4.
+  How to check it: `docs/DEPLOY.md`, section 4.
 - **Browser vulnerabilities**: a zero-day in Chromium could be exploited by a scanned page. Run
   the app in a container as a non-root user with no secrets in the browser's environment, and
   keep the browser updated.

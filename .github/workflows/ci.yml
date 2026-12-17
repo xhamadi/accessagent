@@ -82,7 +82,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - name: Build the image (the same Dockerfile Hugging Face builds)
+      - name: Build the image (the Dockerfile used for self-hosting)
         run: docker build -t accessagent:ci .
       - name: Start it and wait for the health check
         run: |
