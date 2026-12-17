@@ -458,3 +458,124 @@ timeout). The full suite passed before each commit.
 - **8 (proxies):** what address the app sees on Hugging Face Spaces can only be checked on the
   real deployment (Phase 7). Until then the documented default (`TRUST_PROXY_HEADERS=false`)
   means all users behind the platform's proxy share one set of per-IP limits.
+
+---
+
+## Re-check (2026-12-17)
+
+The same reviewer checked the fixes against `main` at `9cc73e7` (the twelve commits from
+`aabe579` to `9cc73e7`). Method as before: read every changed file, repeat the original
+experiments with the new code, and try to get around each fix. Everything ran against
+`127.0.0.1` with the installed Edge (`BROWSER_CHANNEL` from settings), using the real
+`new_context`, `RequestGuard`, isolated world and agents. No code was changed. The full
+test suite passes on this commit (`313 passed, 2 deselected` (the `live` tests), 5 min 33 s).
+
+### Verdict per finding
+
+| # | Finding | Verdict | Evidence |
+|---|---------|---------|----------|
+| 1 | Gzip bomb in a sitemap | **Fixed** | `gunzip_capped` inflates with `max_length = cap + 1` and refuses on overflow or leftover input; the old 306 KB → 601 MB case can no longer allocate more than the cap. |
+| 2 | WebRTC TURN over TCP | **Fixed** (page-level, as documented) | No connection reached the internal listener from any of 10 vectors: main page, `frames[0]`, `window[1]`, nested `frames[2].frames[0]`, `contentDocument.defaultView`, `srcdoc` iframe, `data:` iframe, `blob:` iframe, a dedicated Worker (no WebRTC there), a popup opened by `form.submit()` with `target=_blank` (closed by the guard). Each frame reported `RTCPeerConnection is not a constructor`. Egress rules are still the backstop, as the docs say. |
+| 3 | Page can fake axe / keyboard / verifier | **Fixed** | The page with its own `window.axe` *and* a broken `Array.prototype.push` now gives **3** issues (`html-has-lang`, `image-alt`, `link-name`), the same as the honest page (was 0). Keyboard probe, fix context, patch, vision and crawler link scripts all go through `page_eval` (isolated world); the only main-world `evaluate` calls left are on our own blank helper pages (`ImageShrinker`, the user-agent probe). Cloaking remains, as documented. |
+| 4 | Size cap after full buffering | **Partly fixed** | Plain responses: with a 1 MiB cap and no `Content-Length`, the server sent 6 MiB (was 40 MiB) before the guard stopped, so the transfer does stop. **But** compressed responses are not bounded in memory: see new finding N1. |
+| 5 | Page-controlled IDs as file names | **Fixed** | In the isolated world the `Array.prototype.push` hook no longer changes IDs (`['e1', 'e2']`). `select_candidates` on forged input keeps only `e1` (drops `../../../../pwned` and the duplicate). `_save_evidence` re-validates the ID, checks the resolved path is inside the evidence folder and catches `OSError`. |
+| 6 | One client keeps the worker busy | **Partly fixed** | A page that hangs after `load` now raises `PageHungError` after the script timeout (5 s in the test) and the next call on that page fails at once (0.00 s). Fix and verify check their deadline between pages. **But** the verifier's keyboard re-check has no timeout and can still run until the hard timeout: see N2. The per-IP scan-time budget (1800 s/hour) still lets one key use about half of the single worker, and two keys all of it (see 8). |
+| 7 | DNS oracle in error messages | **Fixed** (small residual) | API errors and `skipped[].detail` now show `exc.public`, which never contains an address or resolver error (checked: `db.corp.internal` → "the host points to a private, local or reserved network address"). Refused requests now count against the hourly limit. Residual: the two public messages still tell apart "name does not resolve" and "name resolves to a private address", so whether an internal name *exists* is still visible, at 10 questions per hour per key. Acceptable; a single message for both would close it. |
+| 8 | Per-IP limits: IPv6 and proxies | **Partly fixed** | `limit_key` groups IPv6 by /64 and unwraps IPv4-mapped addresses (checked). But ISPs usually give customers a /56 or /48, i.e. 256 to 65,536 different /64 keys, so an IPv6 user can still multiply every per-key limit (hourly scans, queue, scan time, LLM share). Grouping by /56 or /48 would cost little. The Hugging Face proxy question is open, as the author documents. |
+| 9 | Disk growth | **Partly fixed** | Retention deletes old scan folders and rows only after checking the ID pattern and that the folder is directly under `DATA_DIR` (good). Expired LLM cache files are deleted. `full_page_screenshot` caps both sides at 12,000 px. **But** the cap is per side (up to 144 Mpx per page) and `crop_regions` checks only the height: see N3. |
+| 10 | Claims not backed by the code | **Partly fixed** | Rows 1.8, 1.10, 1.12, 2.4 and the "cannot hide axe/keyboard findings" sentence are corrected and match the code, except three new statements: "the transfer stops at the cap" (true on the wire, not in memory: N1), "Every page script has a timeout, and a page that stops responding is skipped for the rest of that stage" (not for keyboard presses in the verifier: N2), and "full-page screenshots cut at 12,000 px" (not in `crop_regions`: N3). |
+
+### New problems found in the fixes
+
+**N1 - Medium - Compressed responses expand in the server's memory before the size check**
+(`src/accessagent/browser.py`, `RequestGuard._fetch`)
+
+The guard sends `accept-encoding: gzip, deflate`, and httpx decodes the body inside
+`aiter_bytes()`. The size check runs on each *decoded* chunk, but one network read (up to
+64 KiB) can inflate to about 64 MiB before the check sees it, and up to 8 downloads run at once.
+This runs in the web server process, which is the same class of problem as finding 1.
+
+*Reproduce (verified):* a page runs `for (let i = 0; i < 8; i++) fetch('/gz.bin?' + i)`; the
+server answers each with `Content-Encoding: gzip` and 400 KB of gzipped zeros (400 MiB
+decoded). With `max_response_bytes = 1 MiB`, all 8 were refused as `too_large`, but Python's
+traced peak memory reached **594 MiB** (one request alone: 142 MiB).
+
+*Suggested fix:* read `response.aiter_raw()` and decode yourself with
+`zlib.decompressobj(...).decompress(chunk, max_length=remaining + 1)`, carrying
+`unconsumed_tail` into the next call, so no single step can produce more than the cap. Or
+request `accept-encoding: identity` and refuse a response that is still encoded (also covers
+`br`/`zstd` if those decoders are ever installed). Add a test like the one above that checks
+peak memory, as `test_urls_robots_sitemap.py` does for sitemaps.
+
+**N2 - Medium/Low - The verifier's keyboard re-check can still hang until the hard timeout**
+(`src/accessagent/agents/verifier.py` `_recheck_keyboard`,
+`src/accessagent/agents/keyboard_agent.py` `_press`, `_confirm_trap`)
+
+`page.keyboard.press()` has no timeout and does not return while the page's main thread is
+blocked. The crawl stage wraps the keyboard agent in `asyncio.wait_for(step_timeout * 2)`, but
+the verifier calls `self.keyboard.audit()` without any timeout, and `_press` presses the key
+*before* its timed `page_eval`. A page can hang only when focus reaches one element, or only
+when it sees AccessAgent's patch in the DOM, so the crawl-stage walk passes and the verify-stage
+walk hangs. The scan then runs until `2 x SCAN_TIMEOUT_SECONDS + 60` s (660 s by default),
+fails with "took too long" and loses its whole result. (`_press` also catches `PageHungError`
+as "navigated", which hides the hang from the caller.)
+
+*Reproduce (verified):* page with two links and
+`document.addEventListener('focusin', (e) => { if (e.target.textContent === 'two') { while (true) {} } })`.
+`KeyboardAgent(250).audit(page, ...)` with a 5 s script timeout was still running after 30 s
+(stopped by my outer `wait_for`). `page.keyboard.press("Tab")` and `page.screenshot()` on a
+hung page also did not return within 8 s.
+
+*Suggested fix:* wrap `keyboard.press` in `asyncio.wait_for` (one helper, same script timeout)
+and set `world(page).hung` on timeout. Let `PageHungError` through in `_press` instead of
+treating it as a navigation. Wrap `_recheck_keyboard` (and `_recheck_vision`) in the stage
+deadline, as the crawl stage does.
+
+**N3 - Low - Screenshot size cap: `crop_regions` ignores width, and 12,000 x 12,000 is large**
+(`src/accessagent/agents/imaging.py`)
+
+`crop_regions` takes one full-page screenshot whenever `scrollHeight <= 12,000`, whatever the
+width. That PNG is then base64-encoded and decoded into a canvas in the helper page.
+
+*Reproduce (verified):* a page 60,000 px wide and 3,000 px tall: `full_page_screenshot` was cut
+correctly (2.1 MB), but `crop_regions` took a full-width screenshot (**8.9 MB PNG, 180
+Mpx**) for one 50 px crop. A noisy (incompressible) page makes this much larger, and a canvas
+that size needs about 720 MB in the renderer. `full_page_screenshot` itself still allows
+12,000 x 12,000 (144 Mpx) per page on disk.
+
+*Suggested fix:* in `crop_regions`, use the single-screenshot path only when
+`width * height` is under a pixel budget (e.g. 30 Mpx), and otherwise crop per element (that
+path already exists). Cap `full_page_screenshot` by total pixels, or its width at the viewport
+width, since the audit never needs more.
+
+**N4 - Info - Smaller observations**
+
+- `WorkerTimeBudget._used` drops a key only when that key is checked again, so keys of clients
+  that never come back stay in memory (small, but unbounded with many IPv6 /64s; `RateLimiter`
+  already has a purge for this).
+- The guard's `httpx.AsyncClient` keeps its own cookie jar for the scan. The browser's own
+  `Cookie` header is forwarded, so the jar is normally ignored; it is per scan, so this is not
+  a leak between users.
+
+### Re-checked and still sound
+
+- The streamed guard still checks every redirect target before the browser follows it, drops
+  hop-by-hop headers, does not use proxy settings from the environment (`trust_env=False`), and
+  has a whole-response deadline (`asyncio.wait_for`), so a slow server cannot hold one of the 8
+  slots for ever. DNS rebinding is unchanged (accepted).
+- `NO_WEBRTC_JS` replaces the constructors (the page never gets the originals). The
+  `contentWindow`/`contentDocument` getters are redefined non-configurable, so the page cannot
+  put back the originals.
+- The isolated world is created per document and re-created after navigation; `PageScriptError`
+  is not retried; `grantUniveralAccess` is false (the misspelling is the real CDP parameter
+  name).
+- Retention cannot delete outside `DATA_DIR`: IDs come from the database, are matched against
+  the scan-ID pattern, and the folder must resolve directly under the data folder.
+- `limit_key` handles bracketed and IPv4-mapped addresses; `TRUSTED_PROXY_HOPS` falls back to
+  the socket address when the header has fewer entries than expected.
+
+### Summary
+
+Five findings are fixed (1, 2, 3, 5, 7) and five are partly fixed (4, 6, 8, 9, 10). The fixes
+introduced two Medium problems: N1 is the same "inflated in the server process" class as
+finding 1, and N2 is the remaining way around finding 6. Both are small, local changes.
