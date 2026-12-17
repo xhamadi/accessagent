@@ -36,6 +36,24 @@ class ResponseCache:
     def __init__(self, directory: Path, ttl_seconds: float) -> None:
         self.directory = directory
         self.ttl_seconds = ttl_seconds
+        self.prune()
+
+    def prune(self) -> int:
+        """Delete expired entries (by file time), so the cache does not grow for ever."""
+        removed = 0
+        cutoff = time.time() - self.ttl_seconds
+        try:
+            files = list(self.directory.glob("*/*.json")) + list(self.directory.glob("*/*.tmp"))
+        except OSError:
+            return 0
+        for path in files:
+            try:
+                if path.stat().st_mtime < cutoff:
+                    path.unlink()
+                    removed += 1
+            except OSError:
+                continue
+        return removed
 
     def _path(self, key: str) -> Path:
         return self.directory / key[:2] / f"{key}.json"

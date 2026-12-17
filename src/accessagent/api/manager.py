@@ -10,11 +10,14 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import re
+import shutil
+import sqlite3
 import time
 from collections import defaultdict, deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +32,8 @@ from accessagent.scanner import new_scan_id, run_scan, save_result
 from .storage import ScanRecord, ScanStore
 
 logger = logging.getLogger(__name__)
+
+SCAN_ID_PATTERN = re.compile(r"\d{8}-\d{6}-[0-9a-f]{6}")
 
 MAX_EVENTS_PER_SCAN = 2000
 KEEP_FINISHED_SCANS = 20
@@ -169,6 +174,22 @@ class ScanManager:
         self._reserved: dict[str, tuple[str, int]] = {}
         self._tasks: set[asyncio.Task] = set()
         self._semaphore = asyncio.Semaphore(settings.api_max_concurrent_scans)
+
+    def prune_old_scans(self) -> int:
+        """Delete finished scans older than ``API_KEEP_SCANS_DAYS`` (records and folders)."""
+        days = self.settings.api_keep_scans_days
+        if days <= 0:
+            return 0
+        cutoff = datetime.now(UTC) - timedelta(days=days)
+        removed = self.store.delete_finished_before(cutoff)
+        root = self.settings.data_dir.resolve()
+        for scan_id in removed:
+            folder = self.scan_dir(scan_id).resolve()
+            if SCAN_ID_PATTERN.fullmatch(scan_id) and folder.parent == root:
+                shutil.rmtree(folder, ignore_errors=True)
+        if removed:
+            logger.info("Deleted %d scans older than %d days", len(removed), days)
+        return len(removed)
 
     def scan_dir(self, scan_id: str) -> Path:
         return self.settings.data_dir / scan_id
@@ -319,6 +340,10 @@ class ScanManager:
             except Exception:  # never let bookkeeping crash the server
                 logger.exception("Could not record LLM usage for scan %s", scan_id)
             self._forget_old_events()
+            try:
+                await asyncio.to_thread(self.prune_old_scans)
+            except (OSError, sqlite3.Error):
+                logger.exception("Could not delete old scans")
 
     def _hard_timeout(self) -> float:
         # crawl + audit are limited by scan_timeout_seconds; fix + verify get the same again.

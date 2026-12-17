@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass
+from pathlib import Path
 
 from playwright.async_api import BrowserContext
 from playwright.async_api import Error as PlaywrightError
@@ -80,6 +81,21 @@ class ImageShrinker:
         if self._page is not None:
             await self._page.close()
             self._page = None
+
+
+async def full_page_screenshot(page: PlaywrightPage, path: Path) -> None:
+    """Full-page PNG, cut at ``MAX_FULL_PAGE_PX`` so a very tall page cannot fill the disk."""
+    size = await page_eval(
+        page,
+        "() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]",
+    )
+    width = max(1, min(int(size[0]), MAX_FULL_PAGE_PX))
+    height = max(1, min(int(size[1]), MAX_FULL_PAGE_PX))
+    await page.screenshot(
+        path=path,
+        full_page=True,
+        clip={"x": 0, "y": 0, "width": width, "height": height},
+    )
 
 
 async def crop_element(page: PlaywrightPage, box: Box, *, margin: tuple[float, float]) -> bytes:

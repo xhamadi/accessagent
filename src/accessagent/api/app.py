@@ -83,6 +83,7 @@ def create_app(settings: Settings | None = None, *, runner: ScanRunner = default
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.manager = ScanManager(settings, store, runner=runner)
+        await asyncio.to_thread(app.state.manager.prune_old_scans)
         yield
         await app.state.manager.shutdown()
 

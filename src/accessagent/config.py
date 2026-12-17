@@ -121,6 +121,13 @@ class Settings(BaseSettings):
     api_llm_calls_per_day_per_ip: int = Field(
         default=100, ge=0, le=100_000, description="LLM calls one client IP may use per day."
     )
+    api_keep_scans_days: int = Field(
+        default=30,
+        ge=0,
+        le=3650,
+        description="Delete finished scans (results, reports, screenshots) older than this; "
+        "0 keeps them for ever.",
+    )
     api_allow_llm: bool = Field(default=True, description="Let web users enable the vision AI.")
     trust_proxy_headers: bool = Field(
         default=False,

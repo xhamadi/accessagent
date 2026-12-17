@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from playwright.async_api import Error
 
-from accessagent.agents.imaging import crop_regions, selector_boxes
+from accessagent.agents.imaging import crop_regions, full_page_screenshot, selector_boxes
 from accessagent.agents.rule_auditor import audit_page
 from accessagent.agents.untrusted import injection_note, scan_page_for_injection
 from accessagent.agents.vision_auditor import VisionPlan, VisionUnavailableError
@@ -64,9 +64,7 @@ async def process_page(
         path = shot_dir / f"{index:03d}-{slug(page_url)}.png"
         try:
             with timings.measure("screenshot"):
-                await asyncio.wait_for(
-                    visit.page.screenshot(path=path, full_page=True), step_timeout
-                )
+                await asyncio.wait_for(full_page_screenshot(visit.page, path), step_timeout)
             base = session.screenshot_base
             record.screenshot_path = (path.relative_to(base) if base else path).as_posix()
         except (Error, TimeoutError, ValueError) as exc:

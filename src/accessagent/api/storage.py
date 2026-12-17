@@ -130,6 +130,19 @@ class ScanStore:
             row = db.execute("SELECT * FROM scans WHERE id = ?", (scan_id,)).fetchone()
         return _record(row) if row else None
 
+    def delete_finished_before(self, cutoff: datetime) -> list[str]:
+        """Delete finished scans created before ``cutoff``; return their IDs."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT id FROM scans WHERE status IN ('done', 'failed') AND created_at < ?",
+                (cutoff.isoformat(),),
+            ).fetchall()
+            ids = [row[0] for row in rows]
+            db.executemany("DELETE FROM scans WHERE id = ?", [(i,) for i in ids])
+            # Daily LLM usage is only needed for today's budget.
+            db.execute("DELETE FROM llm_usage WHERE day < ?", (cutoff.date().isoformat(),))
+        return ids
+
     def list(self, limit: int = 50) -> list[ScanRecord]:
         with self._connect() as db:
             rows = db.execute(
