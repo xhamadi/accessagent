@@ -19,8 +19,8 @@ jobs:
     name: Ruff
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
@@ -32,8 +32,8 @@ jobs:
     name: Secret scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
       # Same scanner as the pre-commit hook, run on every tracked file (standard library only).
@@ -48,8 +48,8 @@ jobs:
       # and `live` tests are deselected by default (pyproject.toml).
       BROWSER_CHANNEL: ""
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
@@ -63,11 +63,14 @@ jobs:
     name: Dependency audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
+      # The runner's preinstalled pip/setuptools are not ours; update them so the audit
+      # reports our dependencies, not the CI machine's tooling.
+      - run: pip install --upgrade pip setuptools
       - run: pip install -e . "pip-audit>=2.10"
       # Audits the installed runtime dependencies. Our own package is installed editable and
       # skipped, because it is not on PyPI.
@@ -78,7 +81,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build the image (the same Dockerfile Hugging Face builds)
         run: docker build -t accessagent:ci .
       - name: Start it and wait for the health check

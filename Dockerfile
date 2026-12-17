@@ -19,7 +19,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /opt/accessagent
 
-# Install the package first (cached as long as pyproject.toml and src/ do not change).
+# Playwright's own Node.js helper needs libatomic, which the slim image does not include.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Patched packaging tools: the base image's setuptools has known vulnerabilities.
+RUN pip install --upgrade pip setuptools
+
+# Install the package (cached as long as pyproject.toml and src/ do not change).
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 RUN pip install .
