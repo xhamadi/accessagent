@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import re
 from collections.abc import AsyncIterator
@@ -49,14 +50,30 @@ class ScanView(BaseModel):
 
 
 def client_key(request: Request, settings: Settings) -> str:
+    """The key per-client limits are counted under: the client's IPv4 address or IPv6 /64."""
+    address = request.client.host if request.client else "unknown"
     if settings.trust_proxy_headers:
-        # The client controls everything before the last entry; the trusted proxy appends the
-        # address it actually saw, so only the last entry can be trusted.
-        forwarded = request.headers.get("x-forwarded-for", "")
-        last = forwarded.split(",")[-1].strip()
-        if last:
-            return last
-    return request.client.host if request.client else "unknown"
+        # Each trusted proxy appends the address it saw; the client controls everything
+        # before that. With N trusted proxies, the N-th entry from the end is the client.
+        entries = [e.strip() for e in request.headers.get("x-forwarded-for", "").split(",")]
+        entries = [e for e in entries if e]
+        hops = settings.trusted_proxy_hops
+        if len(entries) >= hops:
+            address = entries[-hops]
+    return limit_key(address)
+
+
+def limit_key(address: str) -> str:
+    """Group addresses one user is likely to control: an IPv6 client usually has a whole /64."""
+    try:
+        ip = ipaddress.ip_address(address.strip("[]"))
+    except ValueError:
+        return address
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    return str(ip)
 
 
 def create_app(settings: Settings | None = None, *, runner: ScanRunner = default_runner) -> FastAPI:

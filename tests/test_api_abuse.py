@@ -221,3 +221,43 @@ def test_refused_addresses_do_not_reveal_internal_dns(
     assert "private" in private and "10.20" not in private
     assert "cannot be resolved" in unknown and "11001" not in unknown
     assert runner.calls == []
+
+
+def test_ipv6_clients_share_limits_per_64(tmp_path: Path) -> None:
+    """Regression (security review finding 8): one IPv6 user has a whole /64."""
+    runner = BudgetRunner()
+    with budget_client(tmp_path, runner, api_scans_per_hour_per_ip=2) as client:
+        codes = [
+            client.post(
+                "/api/scans", json=URL, headers={"X-Forwarded-For": f"2001:db8:1:2::{n:x}"}
+            ).status_code
+            for n in (1, 2, 3)
+        ]
+        other = client.post("/api/scans", json=URL, headers={"X-Forwarded-For": "2001:db8:1:3::1"})
+    assert codes == [202, 202, 429]
+    assert other.status_code == 202
+
+
+@pytest.mark.parametrize(
+    ("hops", "header", "expected"),
+    [
+        (1, "1.1.1.1, 203.0.113.9", "203.0.113.9"),
+        (2, "1.1.1.1, 203.0.113.9, 10.0.0.2", "203.0.113.9"),
+        (2, "10.0.0.2", "testclient"),  # too few entries: the direct peer is used
+        (1, "::ffff:203.0.113.9", "203.0.113.9"),
+        (1, "2001:db8::abcd", "2001:db8::/64"),
+    ],
+)
+def test_client_key_with_proxy_hops(hops: int, header: str, expected: str) -> None:
+    from starlette.requests import Request
+
+    from accessagent.api.app import client_key
+    from accessagent.config import Settings
+
+    scope = {
+        "type": "http",
+        "headers": [(b"x-forwarded-for", header.encode())],
+        "client": ("testclient", 50000),
+    }
+    settings = Settings(trust_proxy_headers=True, trusted_proxy_hops=hops)
+    assert client_key(Request(scope), settings) == expected

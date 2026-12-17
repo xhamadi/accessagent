@@ -125,7 +125,14 @@ class Settings(BaseSettings):
     trust_proxy_headers: bool = Field(
         default=False,
         description="Use the last X-Forwarded-For entry (added by the trusted proxy) as the "
-        "client IP. Only behind exactly one trusted reverse proxy.",
+        "client IP. Only behind trusted reverse proxies (see TRUSTED_PROXY_HOPS).",
+    )
+    trusted_proxy_hops: int = Field(
+        default=1,
+        ge=1,
+        le=5,
+        description="Number of trusted proxies in front of the app that each add an "
+        "X-Forwarded-For entry; the client IP is that many entries from the end.",
     )
 
     log_level: str = "INFO"
