@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from accessagent.api.app import create_app
-from accessagent.api.manager import RateLimiter
+from accessagent.api.manager import RateLimitedError, RateLimiter, WorkerTimeBudget
 from accessagent.models import LLMUsage
 from test_api import (
     fake_result,
@@ -163,3 +163,32 @@ def test_out_of_range_page_counts_are_rejected(tmp_path: Path, pages: int) -> No
     with budget_client(tmp_path, BudgetRunner()) as client:
         response = client.post("/api/scans", json=URL | {"max_pages": pages})
     assert response.status_code == 422
+
+
+def test_worker_time_budget_window() -> None:
+    """Regression (security review finding 6): slow scans count against the client."""
+    now = [0.0]
+    budget = WorkerTimeBudget(600, clock=lambda: now[0])
+    budget.check("a")
+    budget.add("a", 400)
+    budget.check("a")
+    budget.add("a", 300)
+    with pytest.raises(RateLimitedError) as info:
+        budget.check("a")
+    assert 0 < info.value.retry_after <= 3601
+    budget.check("b")  # other clients are not affected
+    now[0] = 3700.0
+    budget.check("a")  # the window has moved on
+
+
+def test_api_refuses_a_client_that_used_its_scan_time(tmp_path: Path) -> None:
+    runner = BudgetRunner()
+    with budget_client(tmp_path, runner, api_scan_seconds_per_hour_per_ip=60) as client:
+        scan(client, "203.0.113.1")
+        manager = client.app.state.manager
+        assert 0 <= manager.worker_time.used("203.0.113.1") < 60  # the real scan was counted
+        manager.worker_time.add("203.0.113.1", 120)
+        refused = client.post("/api/scans", json=URL, headers={"X-Forwarded-For": "203.0.113.1"})
+        assert refused.status_code == 429
+        assert "scan time" in refused.json()["detail"]
+        scan(client, "203.0.113.2")

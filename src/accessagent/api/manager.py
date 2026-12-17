@@ -116,6 +116,40 @@ class RateLimiter:
         hits.append(now)
 
 
+class WorkerTimeBudget:
+    """Scan worker seconds per client key in a sliding one-hour window."""
+
+    WINDOW = 3600.0
+
+    def __init__(self, seconds_per_hour: float, clock: Callable[[], float] = time.monotonic):
+        self.seconds_per_hour = seconds_per_hour
+        self.clock = clock
+        self._used: dict[str, deque[tuple[float, float]]] = defaultdict(deque)
+
+    def used(self, key: str) -> float:
+        now = self.clock()
+        entries = self._used.get(key)
+        if entries is None:
+            return 0.0
+        while entries and now - entries[0][0] > self.WINDOW:
+            entries.popleft()
+        if not entries:
+            del self._used[key]
+            return 0.0
+        return sum(seconds for _, seconds in entries)
+
+    def check(self, key: str) -> None:
+        if self.used(key) >= self.seconds_per_hour:
+            oldest = self._used[key][0][0]
+            raise RateLimitedError(
+                "Your scans have used this hour's scan time. Try again later.",
+                retry_after=int(self.WINDOW - (self.clock() - oldest)) + 1,
+            )
+
+    def add(self, key: str, seconds: float) -> None:
+        self._used[key].append((self.clock(), seconds))
+
+
 class ScanManager:
     def __init__(
         self,
@@ -128,6 +162,7 @@ class ScanManager:
         self.store = store
         self.runner = runner
         self.limiter = RateLimiter(settings.api_scans_per_hour_per_ip)
+        self.worker_time = WorkerTimeBudget(settings.api_scan_seconds_per_hour_per_ip)
         self.events: dict[str, ScanEvents] = {}
         self._active: dict[str, str] = {}  # scan id -> client key
         # LLM calls promised to scans that are still running: (client, calls) per scan id.
@@ -163,6 +198,7 @@ class ScanManager:
             raise RateLimitedError(
                 "You already have scans waiting or running. Try again when they finish.", 30
             )
+        self.worker_time.check(client)
         self.limiter.check(client)
 
         # Server-side limits: the client can only ask for less, never for more.
@@ -236,9 +272,12 @@ class ScanManager:
             }
         )
         result: ScanResult | None = None
+        started: float | None = None
+        client = self._active.get(scan_id, "")
         scan_dir = self.scan_dir(scan_id)
         try:
             async with self._semaphore:
+                started = time.monotonic()
                 self.store.update(scan_id, status="running")
                 log.add({"type": "status", "status": "running"})
                 result = await asyncio.to_thread(
@@ -266,6 +305,8 @@ class ScanManager:
             )
             log.add({"type": "failed", "error": message})
         finally:
+            if started is not None:
+                self.worker_time.add(client, time.monotonic() - started)
             log.finished = True
             log.changed.set()
             self._active.pop(scan_id, None)
@@ -277,6 +318,7 @@ class ScanManager:
 
     def _hard_timeout(self) -> float:
         # crawl + audit are limited by scan_timeout_seconds; fix + verify get the same again.
+        # The stages stop themselves at their deadlines; this is only the last resort.
         return self.settings.scan_timeout_seconds * 2 + 60
 
     @staticmethod

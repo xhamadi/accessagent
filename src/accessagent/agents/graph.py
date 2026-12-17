@@ -54,6 +54,7 @@ class ScanState(TypedDict, total=False):
     stop_reason: str
     duplicates_merged: int
     fixes: list[Fix]
+    fix_deadline: float
     notes: list[str]
     result: ScanResult
 
@@ -123,10 +124,16 @@ async def fix(state: ScanState, runtime: Runtime[ScanSession]) -> dict[str, Any]
     session = runtime.context
     session.emit({"type": "stage", "stage": "fix"})
     agent = FixAgent(session.settings, session.context, session.agents.client, emit=session.emit)
+    # Fixing and re-testing together get the scan time limit again (documented in SECURITY.md).
+    fix_deadline = time.monotonic() + session.settings.scan_timeout_seconds
     with session.timings.measure("stage.fix"):
-        run = await agent.run(state.get("issues", []))
+        run = await agent.run(state.get("issues", []), deadline=fix_deadline)
     session.emit({"type": "fixes_proposed", "count": len(run.fixes), "not_fixed": run.not_fixed})
-    return {"fixes": run.fixes, "notes": [*state.get("notes", []), *run.notes]}
+    return {
+        "fixes": run.fixes,
+        "notes": [*state.get("notes", []), *run.notes],
+        "fix_deadline": fix_deadline,
+    }
 
 
 async def verify(state: ScanState, runtime: Runtime[ScanSession]) -> dict[str, Any]:
@@ -141,7 +148,7 @@ async def verify(state: ScanState, runtime: Runtime[ScanSession]) -> dict[str, A
         emit=session.emit,
     )
     with session.timings.measure("stage.verify"):
-        await verifier.verify(fixes, state.get("issues", []))
+        await verifier.verify(fixes, state.get("issues", []), deadline=state.get("fix_deadline"))
     return {"fixes": fixes}
 
 

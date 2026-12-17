@@ -22,6 +22,7 @@ from accessagent.agents.vision_auditor import VisionAuditor
 from accessagent.browser import GuardLimits, RequestGuard, launch_browser, new_context
 from accessagent.config import Settings
 from accessagent.crawler.url_safety import UrlSafetyChecker
+from accessagent.isolated_world import script_timeout
 from accessagent.llm.base import LLMConfigError, LLMProvider
 from accessagent.llm.client import LLMClient
 from accessagent.llm.factory import create_client
@@ -139,6 +140,8 @@ async def open_session(
     """Launch the browser and agents for one scan and close everything afterwards."""
     timings = Timings()
     agents = AgentSet.create(settings, llm_provider)
+    # Our page scripts get as long as one audit step; a page that hangs is then skipped.
+    timeout_token = script_timeout.set(settings.page_timeout_seconds * 2)
     async with (
         async_playwright() as playwright,
         httpx.AsyncClient(
@@ -179,3 +182,4 @@ async def open_session(
             await browser.close()
             if guard is not None:
                 await guard.close()
+            script_timeout.reset(timeout_token)

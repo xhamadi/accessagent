@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Fixture shop - Hang</title>
+  <!-- No lang attribute (a rule-based fix). Blocks its main thread for ever right after load, from the second visit on, so the
+       audit works but the fix and verify stages meet a hung page (not linked). -->
+</head>
+<body>
+  <main>
+    <h1>Hang</h1>
+    <img src="/img/missing.png" width="10" height="10">
+  </main>
+  <script>
+    const seen = localStorage.getItem('seen');
+    localStorage.setItem('seen', '1');
+    if (seen) addEventListener('load', () => setTimeout(() => { for (;;) {} }, 0));
+  </script>
+</body>
+</html>

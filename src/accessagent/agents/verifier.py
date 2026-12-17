@@ -15,6 +15,7 @@ change needs a script edit). Fixes are never applied to the real website.
 from __future__ import annotations
 
 import logging
+import time
 from collections import defaultdict
 from collections.abc import Callable
 from typing import Any
@@ -79,8 +80,14 @@ class Verifier:
         self.emit = emit or (lambda _event: None)
         self._patch_js = page_function("apply_patch.js", arg="args")
 
-    async def verify(self, fixes: list[Fix], issues: list[Issue]) -> None:
-        """Set ``status`` and ``verification_note`` on every proposed fix (in place)."""
+    async def verify(
+        self, fixes: list[Fix], issues: list[Issue], *, deadline: float | None = None
+    ) -> None:
+        """Set ``status`` and ``verification_note`` on every proposed fix (in place).
+
+        Pages not reached by ``deadline`` (monotonic) are not re-tested: their fixes are
+        marked ``unverifiable``.
+        """
         by_id = {issue.id: issue for issue in issues}
         # Template copies of the same fix are verified once, on the first page.
         groups: dict[tuple[str, str, str], list[Fix]] = defaultdict(list)
@@ -94,6 +101,10 @@ class Verifier:
             by_page[fix.page_url].append(fix)
 
         for index, (page_url, page_fixes) in enumerate(by_page.items(), start=1):
+            if deadline is not None and time.monotonic() >= deadline:
+                for fix in page_fixes:
+                    _set(fix, "unverifiable", "scan time limit reached before the re-test")
+                continue
             self.emit(
                 {"type": "verify_page", "url": page_url, "index": index, "total": len(by_page)}
             )

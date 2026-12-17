@@ -109,6 +109,12 @@ class Settings(BaseSettings):
     api_max_queued_scans: int = Field(default=5, ge=1, le=100)
     api_scans_per_hour_per_ip: int = Field(default=10, ge=1, le=1000)
     api_max_queued_per_ip: int = Field(default=2, ge=1, le=100)
+    api_scan_seconds_per_hour_per_ip: int = Field(
+        default=1800,
+        ge=60,
+        le=86_400,
+        description="Scan worker time (seconds) one client IP may use per hour.",
+    )
     api_llm_calls_per_day: int = Field(
         default=500, ge=0, le=100_000, description="LLM calls all web users may use per day."
     )

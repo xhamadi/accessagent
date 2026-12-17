@@ -26,13 +26,21 @@ from accessagent.crawler.robots import RobotsPolicy, load_robots
 from accessagent.crawler.sitemap import default_sitemap_url, discover_sitemap_urls
 from accessagent.crawler.url_safety import UnsafeUrlError, UrlSafetyChecker
 from accessagent.crawler.urls import has_non_html_extension, is_same_site, normalize_url
+from accessagent.isolated_world import page_eval
 from accessagent.models import Page, SkippedUrl, StopReason
 
 logger = logging.getLogger(__name__)
 
 NETWORK_IDLE_WAIT_MS = 3_000
 MAX_RECORDED_SKIPS = 200
-LINK_SCRIPT = "els => els.map(e => e.href).filter(Boolean)"
+# Run in our isolated world (the page cannot tamper with it), with the script timeout.
+LINK_SCRIPT = """() => ({
+  title: document.title,
+  links: Array.from(document.querySelectorAll('a[href], area[href]'), (e) => e.href)
+    .filter((href) => typeof href === 'string' && href),
+})"""
+
+MAX_LINKS_PER_PAGE = 5000
 
 FoundVia = Literal["start", "link", "sitemap"]
 
@@ -230,15 +238,22 @@ class Crawler:
             return None
 
         self._seen.add(final_url)
-        record.title = (await page.title()) or None
+        try:
+            found = await page_eval(page, LINK_SCRIPT)
+        except Error as exc:  # includes a page that stopped responding
+            logger.warning("Could not read links on %s: %s", final_url, exc.message[:120])
+            found = {"title": None, "links": []}
+        record.title = (found.get("title") or None) if isinstance(found, dict) else None
         self.pages.append(record)
         if record.status_code is not None and record.status_code >= 400:
             record.error = f"HTTP {record.status_code}"
             await page.close()
             return None
 
-        for href in await page.eval_on_selector_all("a[href], area[href]", LINK_SCRIPT):
-            self._enqueue(href, depth=target.depth + 1, found_via="link")
+        links = found.get("links") if isinstance(found, dict) else None
+        for href in (links or [])[:MAX_LINKS_PER_PAGE]:
+            if isinstance(href, str):
+                self._enqueue(href, depth=target.depth + 1, found_via="link")
         return VisitedPage(page=page, record=record)
 
     def _post_load_skip_reason(

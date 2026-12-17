@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -216,7 +217,8 @@ class FixAgent:
         self._context_js = page_function("fix_context.js", arg="args")
         self._llm_disabled = client is None
 
-    async def run(self, issues: list[Issue]) -> FixRun:
+    async def run(self, issues: list[Issue], *, deadline: float | None = None) -> FixRun:
+        """Propose fixes for ``issues``; pages not reached by ``deadline`` are skipped."""
         run = FixRun()
         chosen = prioritize(issues, self.settings.fix_max_issues)
         run.not_fixed += len(issues) - len(chosen)
@@ -231,6 +233,14 @@ class FixAgent:
         tasks: list[PendingFixes] = []
         try:
             for index, (page_url, page_issues) in enumerate(by_page.items(), start=1):
+                if deadline is not None and time.monotonic() >= deadline:
+                    left = sum(len(v) for v in list(by_page.values())[index - 1 :])
+                    run.not_fixed += left
+                    run.notes.append(
+                        f"fix: scan time limit reached; {left} issues on "
+                        f"{len(by_page) - index + 1} pages were not fixed"
+                    )
+                    break
                 self.emit(
                     {"type": "fix_page", "url": page_url, "index": index, "total": len(by_page)}
                 )
@@ -266,7 +276,16 @@ class FixAgent:
                 run.not_fixed += len(rest)
             # LLM answers arrive in the background while the next pages are prepared.
             for pending in tasks:
-                by_id = {fix.issue_id: fix for fix in await pending.task}
+                try:
+                    if deadline is None:
+                        answers = await pending.task
+                    else:
+                        left_s = max(1.0, deadline - time.monotonic())
+                        answers = await asyncio.wait_for(asyncio.shield(pending.task), left_s)
+                except TimeoutError:
+                    answers = []
+                    run.notes.append("fix: scan time limit reached while waiting for AI fixes")
+                by_id = {fix.issue_id: fix for fix in answers}
                 for issue in pending.asked.values():
                     fix = by_id.get(issue.id)
                     key = template_key(issue)
