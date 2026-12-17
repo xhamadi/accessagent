@@ -1,106 +1,224 @@
 # AccessAgent
 
-> Multi-agent AI accessibility auditor for WCAG 2.2 AA - finds what rule-based tools miss, writes fixes, and verifies them in a real browser.
+> A multi-agent AI auditor for **WCAG 2.2 level AA**. It finds accessibility problems that
+> rule-based tools miss, writes a concrete fix for each one, and checks every fix in a real
+> browser before calling it *verified*.
 
-**Status: Phase 4 done - CLI and web UI: crawl, audit (axe, vision LLM, keyboard), fix and verify in a browser, score, HTML/JSON report, scan history.** See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+[![CI](https://github.com/<your-user>/accessagent/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-user>/accessagent/actions/workflows/ci.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-## What it will do
+**Live demo:** _coming soon_ (`https://huggingface.co/spaces/<your-user>/accessagent`)
 
-AccessAgent crawls a website and audits it with a team of agents orchestrated by LangGraph:
+<!-- DEMO GIF PLACEHOLDER: record a scan from start to report (about 20 s), save it as
+     docs/demo.gif, then replace this comment with:
+     ![Demo: a scan from start to the finished report](docs/demo.gif) -->
+> _Demo GIF coming soon._
 
-- **Rule auditor** - axe-core checks on every page
-- **Vision auditor** - a vision LLM reviews screenshots for semantic issues (meaningless alt text, unclear link text, poor contrast over images, heading structure, form labels)
-- **Keyboard agent** - navigates with the keyboard only to find focus traps, invisible focus and unreachable controls
-- **Fix agent + verifier** - proposes code fixes and re-tests each one in a live browser; only passing fixes are marked *verified*
-- **Reporter** - deduplicated, prioritised JSON + HTML report mapped to WCAG 2.2 criteria
+---
 
-Motivation: the European Accessibility Act has required WCAG-based accessibility for many digital products and services in the EU since June 2025.
+## The problem
 
-## Development setup
+Since **28 June 2025** the **European Accessibility Act** requires many digital products and
+services in the EU (online shops, banking, e-books, transport tickets and more) to be
+accessible. In practice that means meeting **WCAG 2.2 AA**.
 
-Requires Python 3.11+.
+Automated checkers such as [axe-core](https://github.com/dequelabs/axe-core) are fast and
+reliable, but they can only test what has a mechanical rule. They can tell that an image has
+*no* alt text, not that `alt="DSC_0042.jpg"` is useless. They cannot tell whether "click here"
+is a clear link, or whether a keyboard user can see where the focus is. Those gaps are left to
+expensive manual audits. And when a tool does report a problem, it usually leaves the fix to
+the developer.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-copy .env.example .env   # then add your API key (.env is git-ignored)
-git config core.hooksPath .githooks   # pre-commit secret scan: blocks API keys and .env files
-# Browser: BROWSER_CHANNEL=msedge uses the Edge already installed on Windows.
-# To use Playwright's bundled Chromium instead, set BROWSER_CHANNEL= and run:
-.\.venv\Scripts\python.exe -m playwright install chromium
-.\.venv\Scripts\python.exe -m pytest
-.\.venv\Scripts\python.exe -m ruff check .
+## What AccessAgent does
+
+1. **Crawls** a website (same site only, `robots.txt` respected, rate-limited).
+2. **Audits** every page with three independent agents:
+   - **Rule auditor:** axe-core, the industry-standard rule engine.
+   - **Vision auditor:** a vision LLM looks at small crops of images, links, buttons, form
+     fields and text over images, and judges what rules cannot: meaningless alt text, unclear
+     link and button text, unreadable text over images, unclear labels.
+   - **Keyboard agent:** uses only Tab, Shift+Tab and Escape, like a keyboard user, to find focus
+     traps, invisible focus, unreachable controls and missing skip links.
+3. **Fixes:** writes a concrete code change for every issue, citing the WCAG criterion it
+   addresses. Rule-based where possible; otherwise the LLM proposes plain-text values and
+   AccessAgent builds the patch itself, so model-written markup is never inserted.
+4. **Verifies:** applies each fix to the page *in AccessAgent's own browser* and runs the
+   relevant check again. Only fixes that pass are marked `verified`.
+5. **Reports:** deduplicated, prioritised issues mapped to WCAG 2.2 criteria, a score before and
+   after fixes, as an HTML report and JSON.
+
+It runs as a command-line tool or as a small web app with live progress and scan history.
+
+## Architecture
+
+The agents are nodes in a [LangGraph](https://github.com/langchain-ai/langgraph) state graph that
+share one typed state (scan configuration, pages, issues, fixes, verification results).
+
+```mermaid
+flowchart LR
+    U([URL]) --> C[Crawler<br/>Playwright, robots.txt,<br/>SSRF guard]
+    C --> A
+    subgraph A [Per page]
+        direction TB
+        R[Rule auditor<br/>axe-core]
+        V[Vision auditor<br/>vision LLM]
+        K[Keyboard agent<br/>Tab / Shift+Tab / Esc]
+    end
+    A --> M[Merge and<br/>deduplicate]
+    M --> F[Fix agent<br/>rules + LLM]
+    F --> VR[Verifier<br/>re-test in browser]
+    VR --> RP[Reporter<br/>score, WCAG mapping]
+    RP --> O[(HTML + JSON report)]
+    V -. JSON only, validated .-> L{{LLM provider<br/>Gemini / Groq / Ollama}}
+    F -. plain-text values .-> L
 ```
 
-## Usage
+| Part | Technology |
+|------|------------|
+| Orchestration | LangGraph |
+| Browser | Playwright (Chromium) with a request guard on every request |
+| Rules | axe-core |
+| LLM | Google Gemini free tier by default; Groq or local Ollama through one provider interface |
+| Web app | FastAPI, plain HTML/JS UI, SQLite history |
+| Quality | pytest (300+ tests, real browser), ruff, GitHub Actions, pip-audit |
 
-```powershell
-.\.venv\Scripts\python.exe -m accessagent scan https://example.com --max-pages 5 --out results/scan.json
-```
+More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-The scan crawls same-site pages (links and `sitemap.xml`), respects `robots.txt` and waits
-`CRAWL_DELAY_SECONDS` between page loads. Every page is checked by three agents:
+## Results
 
-| Source | What it checks |
-|--------|----------------|
-| `axe` | axe-core rules (WCAG 2.0/2.1/2.2 A + AA) |
-| `vision` | A vision LLM reviews small crops of images, links, buttons, form fields, headings and text over images: meaningless alt text, unclear link/button text, unreadable text over images, unclear labels. Elements axe already flagged are skipped. Needs `GEMINI_API_KEY` (or another provider) in `.env`. |
-| `keyboard` | Tab / Shift+Tab / Escape only: keyboard traps, invisible focus, unreachable controls, missing skip link, positive tabindex. |
+All numbers are from [docs/EVALUATION.md](docs/EVALUATION.md), which also lists the
+limitations.
 
-With `--fix`, every issue gets a concrete fix (rule-based where possible, otherwise proposed by
-the LLM), which is applied to the page in AccessAgent's own browser and re-tested: fixes are
-`verified`, `failed` or `unverifiable`. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+### Seeded test site (ground truth)
 
-LLM use is capped by `LLM_MAX_CALLS_PER_SCAN`, retried with backoff on rate limits and cached in
-`.cache/llm`, so re-scanning unchanged pages costs no quota. The scan saves a full-page screenshot
-of each page (and the crops behind vision findings) under `results/screenshots/<scan-id>/`,
-writes the full result as JSON and prints a summary (issues by source and severity, top 5 issues).
+A test site with **50 known accessibility bugs**, some that axe-core is designed to catch and
+some that need judgement or keyboard testing. The vision model is `gemini-3.5-flash-lite`.
 
-| Option | Meaning |
-|--------|---------|
-| `--max-pages, -n` | Maximum pages to visit (default `MAX_PAGES_PER_SCAN`) |
-| `--out, -o` | JSON output path (default `results/scan.json`) |
-| `--timeout` | Time limit for the whole scan in seconds |
-| `--delay` | Delay between page loads in seconds |
-| `--browser-channel` | e.g. `msedge`; default from `BROWSER_CHANNEL` (empty = bundled Chromium) |
-| `--allow-localhost` | Allow loopback targets - local testing only |
-| `--no-screenshots` | Skip screenshots |
-| `--no-llm` | Skip the vision auditor (no LLM calls): axe + keyboard only |
-| `--no-keyboard` | Skip the keyboard agent |
-| `--fix` | Write a before/after code fix per issue and verify each one in the browser |
+| Tool | Bugs found | Recall | Precision | F1 |
+|------|-----------:|-------:|----------:|---:|
+| axe-core alone | 22 / 50 | 44% | 100% | 0.61 |
+| AccessAgent without the LLM (axe + keyboard) | 31 / 50 | 62% | 97% | 0.76 |
+| **AccessAgent (axe + keyboard + vision)** | **43 / 50** | **86%** | **98%** | **0.92** |
 
-Localhost, private and internal addresses are refused (SSRF protection), including redirects and
-sub-resources the page tries to load. Try it on the built-in test site, which has known bugs:
+The vision auditor found 13 of the 14 bugs that need judgement; the keyboard agent found all 9
+keyboard bugs. *Caveat:* the same person wrote the test site and the tool, so this overstates
+performance on real websites.
 
-```powershell
-.\.venv\Scripts\python.exe tests\fixtures\serve_site.py      # terminal 1
-.\.venv\Scripts\python.exe -m accessagent scan http://127.0.0.1:8765/ --allow-localhost   # terminal 2
-```
+### 25 real websites (aggregate only)
 
-### Web UI
+Government, e-commerce, news, education, NGO and open-source sites, Czech and international,
+at most 3 pages each. Sites are never named; only aggregates are published.
 
-```powershell
-.\.venv\Scripts\python.exe -m accessagent serve            # http://127.0.0.1:8000/
-```
+| | axe-core alone | AccessAgent |
+|---|---:|---:|
+| Sites scanned | 16 of 25 | 16 of 25 |
+| Issues per site (median) | 9.5 | 36 |
+| Extra findings (vision 54, keyboard 270) | - | 324, on all 16 sites |
+| Fixes verified in the browser | - | 311 of 361 (86%) |
 
-Start a scan, follow its progress live, open the report and browse past scans. The API
-(`/api/docs`) enforces the URL safety check and the page, time and LLM limits server-side, and
-rate-limits scans per client (`API_SCANS_PER_HOUR_PER_IP`). Every scan writes `result.json` and a
-standalone `report.html` (screenshots of each problem embedded) under `DATA_DIR`. The CLI writes
-the HTML report next to the JSON file. The score is explained in [docs/SCORING.md](docs/SCORING.md); scan speed and
-the `timings` in every result in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
-
-Tests never call a real LLM. One optional live test checks the configured provider:
-`.\.venv\Scripts\python.exe -m pytest -m live`.
+9 sites were excluded: 4 disallow crawlers in `robots.txt`, 2 block bots, 3 did not load in
+time. **Real sites have no ground truth**, so these numbers show that AccessAgent reports more,
+not yet that the extra findings are correct; a manual review of a random sample is the next
+step.
 
 ## Security
 
-AccessAgent treats every scanned website and every LLM answer as untrusted: SSRF protection on
-every browser request, a sandboxed scanner browser, audit scripts isolated from the page,
-prompt-injection-aware prompts, escaped output, and rate limits with daily LLM and scan-time
-budgets. How to report a vulnerability and the security design are in [SECURITY.md](SECURITY.md);
-the full analysis is in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), and an independent review
-with its fixes is in [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md).
+AccessAgent loads websites chosen by strangers in a real browser, so it treats every scanned
+page and every LLM answer as hostile:
+
+- **SSRF protection** on every request: the start URL, every link, robots.txt and sitemaps, and
+  every request the browser makes (including redirects and WebSockets). Internal, private and
+  cloud-metadata addresses are refused, including tricks like `http://2130706433/` or IPv4
+  hidden in IPv6. WebRTC is removed from scanned pages.
+- **Audit integrity:** AccessAgent's own scripts, axe-core included, run in an isolated
+  JavaScript world, so a page cannot fake its own results.
+- **Sandboxed browser:** no downloads, popups or permissions; streamed size limits; timeouts on
+  every script and key press.
+- **Prompt-injection-aware prompts:** page content reaches the LLM only as escaped data;
+  model output is validated against strict schemas.
+- **Abuse limits:** per-IP rate limits, scan-time budgets and a daily LLM budget.
+
+An **independent review** found 10 problems in the first version, and a re-check found 3 more
+in the fixes. Each was fixed in its own commit with a regression test that fails without the
+fix; what cannot be fully fixed in code (DNS rebinding, cloaking, shared IP addresses) is
+documented as a residual risk. See
+[SECURITY.md](SECURITY.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) and
+[docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md).
+
+## Run it locally
+
+Requires Python 3.11+.
+
+```bash
+python -m venv .venv
+# Windows: .\.venv\Scripts\activate    Linux/macOS: source .venv/bin/activate
+python -m pip install -e ".[dev]"
+python -m playwright install chromium   # or set BROWSER_CHANNEL=msedge to use Edge
+cp .env.example .env                      # Windows: copy .env.example .env
+```
+
+Add a free Gemini API key to `.env` (`GEMINI_API_KEY=`, from
+[Google AI Studio](https://aistudio.google.com/apikey)) to enable the vision auditor and LLM
+fixes. Without a key, AccessAgent still runs axe-core and the keyboard agent.
+
+```bash
+# Command line: scan up to 5 pages, write fixes, and save JSON + HTML reports
+python -m accessagent scan https://example.com --max-pages 5 --fix --out results/scan.json
+
+# Web app at http://127.0.0.1:8000/
+python -m accessagent serve
+
+# Docker (the same image as the online demo)
+docker build -t accessagent .
+docker run -p 7860:7860 -e GEMINI_API_KEY=your-key accessagent
+```
+
+Try it on the built-in test site, which has known bugs:
+
+```bash
+python tests/fixtures/serve_site.py                                      # terminal 1
+python -m accessagent scan http://127.0.0.1:8765/ --allow-localhost     # terminal 2
+```
+
+Run the tests (they never call a real LLM) and the linter:
+
+```bash
+python -m pytest
+python -m ruff check .
+```
+
+All settings are documented in [.env.example](.env.example). Useful CLI options: `--no-llm`,
+`--no-keyboard`, `--fix`, `--max-pages`, `--timeout`, `--browser-channel`.
+
+## Limitations
+
+- **The vision auditor can be wrong or fooled.** It is an LLM: it can miss problems, and a
+  hostile page can try to mislead it. Its precision on real websites has not been measured yet.
+- **The keyboard agent is heuristic.** "Focus not visible" means it saw no visual change on
+  the focused element; some sites show focus in ways it does not detect. Its real-site findings
+  have not been manually reviewed yet.
+- **Not a full audit.** Many WCAG criteria need a human (captions, reading order, meaningful
+  sequence, cognitive load). AccessAgent covers part of WCAG 2.2 AA and says so in its report.
+- **The evaluation is small.** The seeded site was written by the same author as the tool, the
+  real-site benchmark covers 16 sites and 43 pages, and the LLM results come from one model.
+- **A site can treat the scanner differently** from human visitors (cloaking), like any
+  automated checker.
+- **Free-tier LLM limits** make scans slow (median about 5 minutes for 3 pages with the LLM).
+- **Fixes are suggestions.** They are verified in AccessAgent's browser, never applied to a live
+  site; a developer still has to review and apply them.
+
+## Project documents
+
+| Document | Contents |
+|----------|----------|
+| [docs/PLAN.md](docs/PLAN.md) | Phases and their definition of done |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Agents, state, data model |
+| [docs/EVALUATION.md](docs/EVALUATION.md) | Benchmark method, results and threats to validity |
+| [docs/SCORING.md](docs/SCORING.md) | How the score is computed |
+| [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Where scan time goes |
+| [SECURITY.md](SECURITY.md) | Security design and how to report a vulnerability |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Publishing to GitHub and Hugging Face Spaces |
 
 ## License
 

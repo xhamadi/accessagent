@@ -34,12 +34,35 @@ documentation commit. Phase 6 is now complete in `docs/PLAN.md`.
 (132 LLM calls on day 1, 93 on day 2). No day 3 is needed. Next: `real_sites.py --summarize`
 and a write-up.
 
+## Re-check fixes + Phase 7 preparation (2026-12-17)
+
+**Re-check fixes** (one commit each, regression test failed before each fix, full suite
+passed before each commit; 324 tests at the end, ruff clean):
+- N1 `59d5cac`: the guard decodes gzip/deflate itself with the cap applied per step (594 MiB peak -> under 40 MiB).
+- N2 `cb1bbfc`: timeout on every key press; each verify page bounded by the stage deadline.
+- N3 `6ee955a`: every screenshot limited to 30 megapixels (a wide page gave 186 Mpx).
+- 8 `fa8c92e`: IPv6 limits per /56; DEBUG "Client address check" log for the deployment check.
+- 7 `c661e23`: one public message for every refused host.
+- N4 `d352f13`: scan-time budget forgets clients that do not return.
+- Docs `40b27de`: SECURITY.md, THREAT_MODEL.md and the re-check Resolution table.
+- Not fully fixed (documented): one client can still use ~half of the single worker; a /48 IPv6
+  customer has 256 keys; the proxy check needs the real deployment.
+
+**Phase 7 preparation** (nothing pushed, no accounts created): `Dockerfile` (python:3.11-slim,
+bundled Chromium, user 1000, port 7860, health check), `.dockerignore`, `.github/workflows/ci.yml`
+(ruff, secret scan, tests with Chromium, pip-audit, Docker build + smoke test), README rewritten
+for admissions reviewers, `docs/DEPLOY.md`. **Not verified:** the Docker image was never built
+(Docker is not installed) and the CI workflow has never run; both are first checked on GitHub.
+
 ## Needs Hammad (updated 2026-12-17)
 
 - **Manual review of the real-site vision findings**: 40 of 54, in
   `benchmark\results\real\review-sample.csv` (git-ignored; it names sites). Mark each one
   correct / wrong; that gives the only precision estimate for real sites. Same for a sample of
   keyboard findings ("focus not visible").
+- **Phase 7 publishing**: follow `docs/DEPLOY.md` (GitHub repo, push, Hugging Face Space, Gemini
+  key as a Space secret). Replace `<your-user>` in README.md and pyproject.toml first. Record a
+  demo GIF (placeholder in README.md). Watch the first CI run: it is the first real Docker build.
 - **Phase 7 deployment check**: on Hugging Face Spaces, look at the real `X-Forwarded-For`
   header and set `TRUST_PROXY_HEADERS` / `TRUSTED_PROXY_HOPS`; with the default `false`, all
   users behind the platform proxy share one set of per-IP limits. Also add network egress
