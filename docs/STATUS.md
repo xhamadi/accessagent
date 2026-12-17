@@ -61,7 +61,7 @@ for admissions reviewers, `docs/DEPLOY.md`. **Not verified:** the Docker image w
   correct / wrong; that gives the only precision estimate for real sites. Same for a sample of
   keyboard findings ("focus not visible").
 - **Phase 7 publishing**: follow `docs/DEPLOY.md` (GitHub repo, push, Hugging Face Space, Gemini
-  key as a Space secret). Replace `<your-user>` in README.md and pyproject.toml first. Record a
+  key as a Space secret). GitHub placeholders are filled in (`xhamadi`); the live link is a TODO. Record a
   demo GIF (placeholder in README.md). Watch the first CI run: it is the first real Docker build.
 - **Phase 7 deployment check**: on Hugging Face Spaces, look at the real `X-Forwarded-For`
   header and set `TRUST_PROXY_HEADERS` / `TRUSTED_PROXY_HOPS`; with the default `false`, all

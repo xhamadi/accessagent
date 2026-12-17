@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     page_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
     crawl_delay_seconds: float = Field(default=1.0, ge=0, le=60)
     max_robots_crawl_delay_seconds: float = Field(default=10.0, ge=0, le=60)
-    user_agent: str = "AccessAgent/0.1 (+https://github.com/<your-user>/accessagent)"
+    user_agent: str = "AccessAgent/0.1 (+https://github.com/xhamadi/accessagent)"
 
     # Browser sandbox limits (per scan, enforced in the request guard)
     max_requests_per_scan: int = Field(default=3000, ge=10, le=100_000)

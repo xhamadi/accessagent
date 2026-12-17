@@ -4,11 +4,13 @@
 > rule-based tools miss, writes a concrete fix for each one, and checks every fix in a real
 > browser before calling it *verified*.
 
-[![CI](https://github.com/<your-user>/accessagent/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-user>/accessagent/actions/workflows/ci.yml)
+[![CI](https://github.com/xhamadi/accessagent/actions/workflows/ci.yml/badge.svg)](https://github.com/xhamadi/accessagent/actions/workflows/ci.yml)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-**Live demo:** _coming soon_ (`https://huggingface.co/spaces/<your-user>/accessagent`)
+<!-- TODO(live demo): replace this line with the Hugging Face Space link once it exists,
+     e.g. https://huggingface.co/spaces/<hf-user>/accessagent (see docs/DEPLOY.md, step 5). -->
+**Live demo:** _coming soon_
 
 <!-- DEMO GIF PLACEHOLDER: record a scan from start to report (about 20 s), save it as
      docs/demo.gif, then replace this comment with:

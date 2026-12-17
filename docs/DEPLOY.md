@@ -4,8 +4,8 @@ This is a step-by-step checklist for publishing the code on GitHub and running t
 free **Hugging Face Docker Space**. You need a GitHub account and a Hugging Face account. Docker is
 **not** needed on your own computer: Hugging Face builds the image from the `Dockerfile`.
 
-Commands are for PowerShell in `D:\Projects\AccessAgent`. Replace `<github-user>` and
-`<hf-user>` with your user names.
+Commands are for PowerShell in `D:\Projects\AccessAgent`. The GitHub user is `xhamadi`; replace
+`<hf-user>` with your Hugging Face user name once you have one.
 
 ---
 
@@ -33,8 +33,9 @@ Commands are for PowerShell in `D:\Projects\AccessAgent`. Replace `<github-user>
    git ls-files .env
    ```
 
-4. Replace the placeholders `<your-user>` in `README.md` (badge and live-demo link) and in
-   `pyproject.toml` (`Repository` URL) with your GitHub and Hugging Face user names, and commit.
+4. GitHub links already point to `xhamadi/accessagent` (README badge, `pyproject.toml`, the
+   crawler's user agent). The live-demo link in `README.md` is a TODO until the Space exists.
+   If your own `.env` sets `USER_AGENT`, update the URL in it too (or delete that line).
 
 ---
 
@@ -45,7 +46,7 @@ Commands are for PowerShell in `D:\Projects\AccessAgent`. Replace `<github-user>
 2. Connect and push:
 
    ```powershell
-   git remote add origin https://github.com/<github-user>/accessagent.git
+   git remote add origin https://github.com/xhamadi/accessagent.git
    git push -u origin main
    ```
 

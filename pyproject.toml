@@ -46,7 +46,7 @@ dev = [
 accessagent = "accessagent.cli:app"
 
 [project.urls]
-Repository = "https://github.com/<your-user>/accessagent"
+Repository = "https://github.com/xhamadi/accessagent"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/accessagent"]
