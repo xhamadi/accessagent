@@ -218,8 +218,9 @@ def test_refused_addresses_do_not_reveal_internal_dns(
         ]
     assert [a.status_code for a in answers] == [400, 400, 429]  # refusals count as requests
     private, unknown = answers[0].json()["detail"], answers[1].json()["detail"]
-    assert "private" in private and "10.20" not in private
-    assert "cannot be resolved" in unknown and "11001" not in unknown
+    assert "10.20" not in private and "11001" not in unknown
+    # Re-check: one message for both, so the API does not reveal whether an internal name exists.
+    assert private == unknown
     assert runner.calls == []
 
 

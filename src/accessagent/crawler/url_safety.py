@@ -23,8 +23,11 @@ Resolver = Callable[[str], Iterable[str]]
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 
 
-UNRESOLVABLE = "the host name cannot be resolved"
-NOT_PUBLIC = "the host points to a private, local or reserved network address"
+# One public message for both reasons: two different messages would tell a visitor whether an
+# internal host name exists (security review finding 7, re-check). Details go to the log only.
+NOT_REACHABLE = "the host cannot be resolved to a public internet address"
+UNRESOLVABLE = NOT_REACHABLE
+NOT_PUBLIC = NOT_REACHABLE
 
 
 class UnsafeUrlError(ValueError):
