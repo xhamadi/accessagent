@@ -579,3 +579,33 @@ width, since the audit never needs more.
 Five findings are fixed (1, 2, 3, 5, 7) and five are partly fixed (4, 6, 8, 9, 10). The fixes
 introduced two Medium problems: N1 is the same "inflated in the server process" class as
 finding 1, and N2 is the remaining way around finding 6. Both are small, local changes.
+
+## Resolution of the re-check (2026-12-17)
+
+Fixed by the author, one commit each, as suggested above. Each regression test was run against
+the code *before* its fix and failed there (N1: 593 MiB peak; N2: the keyboard walk still running
+after the timeout, and the verifier not stopping at its deadline; N3: a 60,008 x 3,108 px
+screenshot; 8: a second /64 of the same /56 got its own limit; 7: two different messages;
+N4: 1,001 keys kept). The full suite passed before each commit (324 tests at the end).
+
+| # | Problem | Fix | Regression test | Commit |
+|---|---------|-----|-----------------|--------|
+| N1 | Compressed responses expand in memory before the size check | The guard reads raw bytes (`aiter_raw`) and decodes gzip/deflate itself (`_CappedDecoder`), never producing more than the remaining cap per step; other encodings are refused | `test_guard_streaming.py::test_compressed_responses_are_capped_while_decoding` (eight 100 MB gzip bombs, peak memory under 40 MiB), `::test_capped_decoder_*` | `59d5cac` |
+| N2 | Verifier keyboard re-check can hang until the hard timeout | `press_key` puts the script timeout on every key press and marks the page hung; `_press` no longer hides `PageHungError` as a navigation; each page's re-test in the verifier is bounded by the fix/verify deadline; an empty timeout message no longer crashes the note | `test_hanging_page.py::test_keyboard_walk_stops_on_a_page_that_freezes_on_focus` (`focus_hang.html`), `::test_verify_stops_at_the_stage_deadline` | `cb1bbfc` |
+| N3 | Screenshot size: width ignored | `MAX_SCREENSHOT_PIXELS` (30 Mpx) for every screenshot: `crop_regions` uses one full-page shot only within the budget, `full_page_screenshot` and `crop_element` are cut to it | `test_retention.py::test_wide_page_screenshots_stay_within_the_pixel_budget` (`wide.html`) | `6ee955a` |
+| 8 | IPv6 /64 too small | IPv6 clients are keyed by /56; a DEBUG log line ("Client address check") shows the socket address, `X-Forwarded-For` entries and chosen key for the deployment check (`docs/DEPLOY.md`, step 4) | `test_api_abuse.py::test_ipv6_clients_share_limits_per_56`, `::test_client_key_with_proxy_hops`, `::test_client_address_check_is_logged_at_debug_only` | `fa8c92e` |
+| 7 | Two messages reveal whether an internal name exists | One public message for both cases | `test_api_abuse.py::test_refused_addresses_do_not_reveal_internal_dns` | `c661e23` |
+| N4 | `WorkerTimeBudget` keeps every key | Keys with nothing in the window are purged on each `add` | `test_api_abuse.py::test_worker_time_budget_forgets_clients_that_do_not_return` | `d352f13` |
+| 10 | Three sentences overstated the code | `SECURITY.md` and `docs/THREAT_MODEL.md` (rows 1.12, 1.17, 2.4, 2.8, 2.9, 2.10) now describe the fixes above and the remaining limits | - (documentation) | this commit ("Correct security docs after the re-check fixes") |
+
+**Still not fully fixed (documented in `SECURITY.md`, residual risks):**
+
+- **6 (one worker):** the per-IP scan-time budget still lets one client use about half of the
+  single worker and two clients all of it. This is inherent to one worker with a per-client
+  budget; a busy deployment can lower `API_SCAN_SECONDS_PER_HOUR_PER_IP`. Row 2.9 is now marked
+  *partly*.
+- **8 (IPv6, proxies):** a customer with a /48 still has 256 /56 keys; the global limits and the
+  daily LLM budget cap the total. The Hugging Face proxy check needs the real deployment; the
+  steps are in `docs/DEPLOY.md`.
+- **N4, cookie jar:** the guard's httpx client keeps a per-scan cookie jar. It is per scan and
+  the browser's own `Cookie` header is forwarded, so no change was made.
