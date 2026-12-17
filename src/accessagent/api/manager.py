@@ -131,6 +131,12 @@ class WorkerTimeBudget:
         self.clock = clock
         self._used: dict[str, deque[tuple[float, float]]] = defaultdict(deque)
 
+    def _purge(self, now: float) -> None:
+        """Forget clients with nothing left in the window (else every key ever seen stays)."""
+        stale = [k for k, entries in self._used.items() if now - entries[-1][0] > self.WINDOW]
+        for key in stale:
+            del self._used[key]
+
     def used(self, key: str) -> float:
         now = self.clock()
         entries = self._used.get(key)
@@ -152,7 +158,9 @@ class WorkerTimeBudget:
             )
 
     def add(self, key: str, seconds: float) -> None:
-        self._used[key].append((self.clock(), seconds))
+        now = self.clock()
+        self._purge(now)
+        self._used[key].append((now, seconds))
 
 
 class ScanManager:

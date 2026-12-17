@@ -291,3 +291,14 @@ def test_client_address_check_is_logged_at_debug_only(caplog: pytest.LogCaptureF
     with caplog.at_level("DEBUG", logger="accessagent.api.app"):
         assert client_key(Request(scope), settings) == "198.51.100.7"
     assert "Client address check" in caplog.text and "limit key=198.51.100.7" in caplog.text
+
+
+def test_worker_time_budget_forgets_clients_that_do_not_return() -> None:
+    """Re-check N4: keys of clients that never came back stayed in memory for ever."""
+    now = [0.0]
+    budget = WorkerTimeBudget(600, clock=lambda: now[0])
+    for n in range(1000):
+        budget.add(f"2001:db8:{n:x}::/56", 10)
+    now[0] = 2 * WorkerTimeBudget.WINDOW
+    budget.add("203.0.113.9", 10)
+    assert list(budget._used) == ["203.0.113.9"]
