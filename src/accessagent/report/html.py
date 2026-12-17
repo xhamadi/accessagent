@@ -8,6 +8,7 @@ by Jinja2 autoescaping; no template uses ``|safe`` on scanned data. Evidence cro
 from __future__ import annotations
 
 import base64
+import re
 from collections import Counter, defaultdict
 from functools import cache
 from pathlib import Path
@@ -16,9 +17,9 @@ from typing import Any
 from jinja2 import Environment, PackageLoader, select_autoescape
 
 from accessagent import __version__
-from accessagent.models import Fix, Issue, ScanResult, Severity
+from accessagent.models import Fix, Issue, Page, ScanResult, Severity
 from accessagent.report.scoring import grade, page_scores
-from accessagent.wcag import get_criterion, understanding_url
+from accessagent.wcag import Criterion, get_criterion, understanding_url
 
 SOURCE_LABELS = {
     "axe": "axe-core rules",
@@ -70,17 +71,33 @@ def _data_uri(evidence_path: str | None, base: Path | None) -> str | None:
     return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
 
 
+def page_titles(pages: list[Page]) -> dict[str, str]:
+    """Page title by URL (and final URL), used as link text instead of a bare address."""
+    titles: dict[str, str] = {}
+    for page in pages:
+        title = " ".join((page.title or "").split())
+        if title:
+            titles[page.url] = title
+            if page.final_url:
+                titles.setdefault(page.final_url, title)
+    return titles
+
+
 def build_context(result: ScanResult, evidence_base: Path | None) -> dict[str, Any]:
     """Everything the template needs, precomputed in Python."""
     fixes: dict[str, Fix] = {fix.issue_id: fix for fix in result.fixes}
+    titles = page_titles(result.pages)
     by_severity: dict[Severity, list[dict[str, Any]]] = defaultdict(list)
     for issue in sorted(result.issues, key=lambda i: (i.severity.rank, i.page_url, i.rule_id)):
-        by_severity[issue.severity].append(_issue_view(issue, fixes.get(issue.id), evidence_base))
+        view = _issue_view(issue, fixes.get(issue.id), evidence_base)
+        view["page_title"] = titles.get(issue.page_url)
+        by_severity[issue.severity].append(view)
     scores = page_scores(result.pages, result.issues)
     per_page = Counter(issue.page_url for issue in result.issues)
     pages = [
         {
             "url": url,
+            "title": titles.get(url),
             "score": score,
             "issues": per_page.get(url, 0),
         }
@@ -106,9 +123,42 @@ def build_context(result: ScanResult, evidence_base: Path | None) -> dict[str, A
     }
 
 
+_ELEMENT_KINDS = {
+    "a": "link",
+    "area": "image map area",
+    "button": "button",
+    "iframe": "embedded frame",
+    "img": "image",
+    "input": "form field",
+    "select": "drop-down list",
+    "svg": "graphic",
+    "textarea": "text box",
+    "video": "video",
+}
+_FIRST_TAG = re.compile(r"\s*<([a-zA-Z][a-zA-Z0-9-]*)")
+
+
+def element_kind(html_snippet: str) -> str:
+    """A plain name for the element in a snippet ("link", "image", ...), from a fixed list.
+
+    Used in the evidence image's alt text; never returns page-controlled text.
+    """
+    match = _FIRST_TAG.match(html_snippet or "")
+    return _ELEMENT_KINDS.get(match.group(1).lower(), "element") if match else "element"
+
+
+def evidence_alt(issue: Issue, criterion: Criterion | None) -> str:
+    """Alt text for an issue's screenshot, built only from AccessAgent's own words."""
+    kind = element_kind(issue.html_snippet)
+    if criterion:
+        return f"Screenshot of the {kind} that fails WCAG {criterion.number} {criterion.name}"
+    return f"Screenshot of the {kind} with this issue"
+
+
 def _issue_view(issue: Issue, fix: Fix | None, base: Path | None) -> dict[str, Any]:
     criterion = get_criterion(issue.wcag_criterion) if issue.wcag_criterion else None
     return {
+        "evidence_alt": evidence_alt(issue, criterion),
         "issue": issue,
         "criterion": criterion,
         "criterion_url": understanding_url(criterion.number) if criterion else issue.help_url,

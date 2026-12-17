@@ -119,3 +119,43 @@ def test_report_is_escaped_and_has_landmarks(tmp_path: Path) -> None:
     assert '<main id="main"' in html
     assert "Skip to the issues" in html
     assert "92" in html
+
+
+def test_page_links_use_page_titles_and_evidence_alt_names_the_issue(tmp_path: Path) -> None:
+    """Regression: AccessAgent's audit of its own reports flagged bare-URL link text (2.4.4)
+    and a generic evidence alt text (1.1.1)."""
+    (tmp_path / "e1.jpg").write_bytes(b"\xff\xd8jpeg")
+    now = datetime.now(UTC)
+    result = ScanResult(
+        scan_id="s",
+        target_url="https://a.test/",
+        started_at=now,
+        finished_at=now,
+        stop_reason="completed",
+        max_pages=2,
+        browser="x",
+        pages=[Page(url="https://a.test/", title="Home <shop>"), Page(url="https://a.test/b")],
+        issues=[
+            issue("https://a.test/", Severity.SERIOUS, evidence_path="e1.jpg"),
+            issue("https://a.test/b", Severity.MINOR, n=1),
+        ],
+        agents=["axe"],
+        score=90.0,
+    )
+    html = render_report(result, tmp_path)
+    assert '<a href="https://a.test/">Home &lt;shop&gt;</a>' in html
+    assert '<a href="https://a.test/">https://a.test/</a>' not in html
+    # A page without a title keeps its address as the link text.
+    assert '<a href="https://a.test/b">https://a.test/b</a>' in html
+    # Built only from AccessAgent's own WCAG data, never from page-derived text.
+    assert 'alt="Screenshot of the image that fails WCAG 1.1.1 Non-text Content"' in html
+
+
+def test_evidence_alt_names_the_element_from_a_fixed_list() -> None:
+    from accessagent.report.html import element_kind
+
+    assert element_kind('<a href="/">x</a>') == "link"
+    assert element_kind("  <INPUT type=text>") == "form field"
+    assert element_kind("<my-widget onerror=xss>") == "element"
+    assert element_kind("not html") == "element"
+    assert element_kind("") == "element"

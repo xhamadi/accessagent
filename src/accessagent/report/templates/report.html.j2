@@ -108,7 +108,7 @@
     <thead><tr><th scope="col">Page</th><th scope="col" class="num">Score</th><th scope="col" class="num">Issues</th></tr></thead>
     <tbody>
     {% for p in pages %}
-      <tr><td class="url"><a href="{{ p.url | http_url }}">{{ p.url }}</a></td><td class="num">{{ "%.0f" | format(p.score) }}</td><td class="num">{{ p.issues }}</td></tr>
+      <tr><td class="url">{% if p.title %}<a href="{{ p.url | http_url }}">{{ p.title }}</a><br>{{ p.url }}{% else %}<a href="{{ p.url | http_url }}">{{ p.url }}</a>{% endif %}</td><td class="num">{{ "%.0f" | format(p.score) }}</td><td class="num">{{ p.issues }}</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -132,11 +132,11 @@
     <p>{{ i.description }}</p>
     {% if i.failure_summary %}<p>{{ i.failure_summary }}</p>{% endif %}
     <dl class="facts">
-      <dt>Page</dt><dd><a href="{{ i.page_url | http_url }}">{{ i.page_url }}</a></dd>
+      <dt>Page</dt><dd>{% if v.page_title %}<a href="{{ i.page_url | http_url }}">{{ v.page_title }}</a> ({{ i.page_url }}){% else %}<a href="{{ i.page_url | http_url }}">{{ i.page_url }}</a>{% endif %}</dd>
       <dt>Element</dt><dd><code>{{ i.selector }}</code></dd>
       {% if v.criterion_url %}<dt>Learn more</dt><dd><a href="{{ v.criterion_url | http_url }}">{% if v.criterion %}Understanding WCAG {{ v.criterion.number }}{% else %}Rule documentation{% endif %}</a></dd>{% endif %}
     </dl>
-    {% if v.evidence %}<img class="evidence" src="{{ v.evidence }}" alt="Screenshot of the element with this issue">{% endif %}
+    {% if v.evidence %}<img class="evidence" src="{{ v.evidence }}" alt="{{ v.evidence_alt }}">{% endif %}
     {% if i.html_snippet %}
     <details><summary>HTML of the element</summary><pre><code>{{ i.html_snippet }}</code></pre></details>
     {% endif %}
