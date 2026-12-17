@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import json
+import logging
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -36,6 +37,8 @@ REPORT_CSP = (
 )
 SSE_KEEPALIVE_SECONDS = 15
 
+logger = logging.getLogger(__name__)
+
 
 class ScanRequest(BaseModel):
     url: str = Field(min_length=1, max_length=2000)
@@ -50,21 +53,39 @@ class ScanView(BaseModel):
 
 
 def client_key(request: Request, settings: Settings) -> str:
-    """The key per-client limits are counted under: the client's IPv4 address or IPv6 /64."""
-    address = request.client.host if request.client else "unknown"
+    """The key per-client limits are counted under: the client's IPv4 address or IPv6 /56."""
+    socket_address = request.client.host if request.client else "unknown"
+    address = socket_address
+    entries = [e.strip() for e in request.headers.get("x-forwarded-for", "").split(",")]
+    entries = [e for e in entries if e]
     if settings.trust_proxy_headers:
         # Each trusted proxy appends the address it saw; the client controls everything
         # before that. With N trusted proxies, the N-th entry from the end is the client.
-        entries = [e.strip() for e in request.headers.get("x-forwarded-for", "").split(",")]
-        entries = [e for e in entries if e]
         hops = settings.trusted_proxy_hops
         if len(entries) >= hops:
             address = entries[-hops]
-    return limit_key(address)
+    key = limit_key(address)
+    # For the deployment check in docs/DEPLOY.md (step 4). DEBUG only: it contains addresses.
+    logger.debug(
+        "Client address check: socket=%s x-forwarded-for=%s trusted=%s hops=%d limit key=%s",
+        socket_address,
+        entries,
+        settings.trust_proxy_headers,
+        settings.trusted_proxy_hops,
+        key,
+    )
+    return key
+
+
+IPV6_LIMIT_PREFIX = 56
 
 
 def limit_key(address: str) -> str:
-    """Group addresses one user is likely to control: an IPv6 client usually has a whole /64."""
+    """Group addresses one user is likely to control.
+
+    ISPs usually give a home customer a whole IPv6 /56 (256 /64 networks), so IPv6 clients are
+    grouped by /56; IPv4-mapped IPv6 addresses count as the IPv4 address.
+    """
     try:
         ip = ipaddress.ip_address(address.strip("[]"))
     except ValueError:
@@ -72,7 +93,7 @@ def limit_key(address: str) -> str:
     if isinstance(ip, ipaddress.IPv6Address):
         if ip.ipv4_mapped is not None:
             return str(ip.ipv4_mapped)
-        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+        return str(ipaddress.ip_network(f"{ip}/{IPV6_LIMIT_PREFIX}", strict=False))
     return str(ip)
 
 
