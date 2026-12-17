@@ -190,7 +190,11 @@ class ScanManager:
         try:
             await checker.check_async(start_url)
         except UnsafeUrlError as exc:
-            raise ScanRejectedError(f"This address cannot be scanned: {exc}") from exc
+            logger.info("Refused scan of %s: %s", start_url, exc)
+            # Refused requests count against the hourly limit too, so the check cannot be
+            # used as a free, unlimited probe.
+            self.limiter.check(client)
+            raise ScanRejectedError(f"This address cannot be scanned: {exc.public}.") from exc
         if len(self._active) >= self.settings.api_max_queued_scans:
             raise RateLimitedError("The server is busy. Try again in a few minutes.", 60)
         mine = sum(1 for owner in self._active.values() if owner == client)
@@ -373,7 +377,7 @@ def _public_error(exc: BaseException) -> str:
     if isinstance(exc, TimeoutError):
         return "The scan took too long and was stopped."
     if isinstance(exc, UnsafeUrlError):
-        return f"This address cannot be scanned: {exc}"
+        return f"This address cannot be scanned: {exc.public}."
     if isinstance(exc, BrowserLaunchError):
         return "The browser could not be started on the server."
     return f"The scan failed ({type(exc).__name__})."

@@ -23,8 +23,21 @@ Resolver = Callable[[str], Iterable[str]]
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 
 
+UNRESOLVABLE = "the host name cannot be resolved"
+NOT_PUBLIC = "the host points to a private, local or reserved network address"
+
+
 class UnsafeUrlError(ValueError):
-    """Raised when a URL must not be requested."""
+    """Raised when a URL must not be requested.
+
+    ``str(exc)`` has the details (for logs). ``public`` is safe to show to API users and in
+    scan results: it never contains what a host name resolved to, so the server's DNS
+    resolver cannot be used to look up internal names.
+    """
+
+    def __init__(self, message: str, public: str | None = None) -> None:
+        super().__init__(message)
+        self.public = public or message
 
 
 def system_resolver(host: str) -> list[str]:
@@ -174,9 +187,9 @@ class UrlSafetyChecker:
             try:
                 addresses = tuple(self._resolver(host))
             except (OSError, UnicodeError) as exc:
-                raise UnsafeUrlError(f"cannot resolve host {host!r}: {exc}") from exc
+                raise UnsafeUrlError(f"cannot resolve host {host!r}: {exc}", UNRESOLVABLE) from exc
             if not addresses:
-                raise UnsafeUrlError(f"host {host!r} resolved to no addresses")
+                raise UnsafeUrlError(f"host {host!r} resolved to no addresses", UNRESOLVABLE)
             self._cache[host] = addresses
         return self._cache[host]
 
@@ -185,9 +198,11 @@ class UrlSafetyChecker:
             try:
                 ip = _parse_ip(text)
             except ValueError as exc:
-                raise UnsafeUrlError(f"host {host!r} resolved to invalid address {text!r}") from exc
+                raise UnsafeUrlError(
+                    f"host {host!r} resolved to invalid address {text!r}", UNRESOLVABLE
+                ) from exc
             if is_public_ip(ip):
                 continue
             if self.allow_localhost and _is_loopback(ip):
                 continue
-            raise UnsafeUrlError(f"host {host!r} resolves to non-public address {ip}")
+            raise UnsafeUrlError(f"host {host!r} resolves to non-public address {ip}", NOT_PUBLIC)

@@ -192,3 +192,32 @@ def test_api_refuses_a_client_that_used_its_scan_time(tmp_path: Path) -> None:
         assert refused.status_code == 429
         assert "scan time" in refused.json()["detail"]
         scan(client, "203.0.113.2")
+
+
+def test_refused_addresses_do_not_reveal_internal_dns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression (security review finding 7): the API was an oracle for internal names."""
+    from accessagent.crawler import url_safety
+
+    def resolve(host: str) -> list[str]:
+        if host == "db.corp.internal":
+            return ["10.20.30.40"]
+        raise OSError(11001, "getaddrinfo failed")
+
+    monkeypatch.setattr(url_safety, "system_resolver", resolve)
+    runner = BudgetRunner()
+    with budget_client(tmp_path, runner, api_scans_per_hour_per_ip=2) as client:
+        answers = [
+            client.post(
+                "/api/scans",
+                json={"url": f"https://{host}/"},
+                headers={"X-Forwarded-For": "203.0.113.9"},
+            )
+            for host in ("db.corp.internal", "nothing.corp.internal", "db.corp.internal")
+        ]
+    assert [a.status_code for a in answers] == [400, 400, 429]  # refusals count as requests
+    private, unknown = answers[0].json()["detail"], answers[1].json()["detail"]
+    assert "private" in private and "10.20" not in private
+    assert "cannot be resolved" in unknown and "11001" not in unknown
+    assert runner.calls == []

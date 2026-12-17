@@ -181,7 +181,8 @@ class Crawler:
         try:
             self._checker.check(target.url)
         except UnsafeUrlError as exc:
-            self._skip(target.url, "unsafe_url", str(exc))
+            logger.info("Skipping unsafe URL %s: %s", target.url, exc)
+            self._skip(target.url, "unsafe_url", exc.public)
             return False
         return True
 
