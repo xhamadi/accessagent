@@ -39,6 +39,9 @@ with Docker.
 - Tests: 331 (2 live deselected): 330 passed in the full run; `test_real_scan_via_api` timed out
   once in axe under load (the demo and scans were running) and passed when rerun alone. Ruff
   clean, secret scan clean. Nothing pushed.
+- Follow-up: the homepage card on real sites now says "findings" and notes that the extra
+  findings are not yet manually verified (as the benchmark page does). Self-audit again 0 issues;
+  full suite 331 passed (2 live deselected), ruff and secret scan clean. Pushed to main.
 - Problem: Python's `http.server` (local preview) does not support range requests, so the
   browser shows a wrong video length there and cannot seek; GitHub Pages supports them.
 
